@@ -754,6 +754,7 @@ static void Cz_Top(char *title, char *crumb) {
             Port_RankedView(&rv);
             known = rv.state != RK_OFF && rv.state != RK_START;
         }
+        if (sTb->mode == TB_ROOMS) known = Port_RoomsState() >= 0; /* (v57: the same service) */
         char *s = known ? L("Servidor de partidas: conectado", "Matchmaking service: connected") : L("Servidor de partidas: sin respuesta", "Matchmaking service: no answer");
         f32 w = Cz_TextW(1, s, 17.0f) + 56.0f;
         Cz_Nine(TBO_CZ_BOX, x - w, 48.0f + dy, x, 92.0f + dy, 22.0f, Ps_Tint(Ps_Rgba(0xFF, 0xFF, 0xFF, 0xFF)), 0x0F);

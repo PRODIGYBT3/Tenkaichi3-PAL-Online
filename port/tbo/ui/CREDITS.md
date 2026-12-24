@@ -55,6 +55,6 @@ by their sizes, `include/menu/tbo_sizes.h`).
 - **The cosmic look** (`cz_*.png`, PAL port): drawn by code for this project (port/tbo/src/cosmic_assets.html, rendered by port/tbo/src/render_assets.ps1): space, panels, buttons, the mascot, the medal, the simplified flags. No picture of any game or other work is in them.
 
 
-- **The menus' sounds** (`port/tbo/sfx/*.wav`, PAL port): synthesized for this project by `port/tbo/src/make_sfx.py` (sine and noise tones with soft envelopes); those of the page before an online fight and of a tournament's champion (v49) by `port/tbo/src/vs_sfx.html`, with a browser's audio engine. No sound of the game or of any other work is in them.
+- **The menus' sounds** (`port/tbo/sfx/*.wav`, PAL port): synthesized for this project by `port/tbo/src/make_sfx.py` (sine and noise tones with soft envelopes); those of the page before an online fight and of a tournament's champion (v49) by `port/tbo/src/vs_sfx.html`, with a browser's audio engine. No sound of the game or of any other work is in them. Apart from these, the alert of a rival found in ranked (`rival.wav`, v57) is a sound supplied by the project's owner: trimmed and shortened, its end softened and its loudness evened.
 - **The space's parallax layers** (`cz_bg_far`, `cz_bg_galaxy`, `cz_bg_planet`): drawn by code like the rest of the cosmic look.
 - **Style 2** (`s2_*.png`, PAL port): slabs of cracked stone drawn by code in port/tbo/src/cosmic_assets.html (function `slab`). No picture of any game or other work is in them; the reference mockups were only looked at.

@@ -6,11 +6,12 @@ if SET == "7":
     want = E.get("CODE_SHA7")
 elif SET == "10":  # (set 9's code with PATCH10 on it: lines i..j of a file become this text; the whole is checked below)
     files = {"core.py": E["CORE9A"] + E["CORE9B"], "server.py": E["SERVER9"], "panel.html": ""}
-    for k, ops in json.loads(zlib.decompress(base64.b64decode(E["PATCH10"]))).items():
-        lines = files[k].splitlines(True)
-        for i, j, s in reversed(ops):
-            lines[i:j] = [s]
-        files[k] = "".join(lines)
+    for patch in (json.loads(zlib.decompress(base64.b64decode(E["PATCH10"]))), json.loads(E.get("FIX10") or "{}")):  # (FIX10: the few lines changed since)
+        for k, ops in patch.items():
+            lines = files[k].splitlines(True)
+            for i, j, s in reversed(ops):
+                lines[i:j] = [s]
+            files[k] = "".join(lines)
     files.update({"rewards.py": E["REWARDS9"], "rewards.json": E["REWARDS_JSON9"].replace('"enabled":1', '"enabled":0'), "panel.html": files.pop("panel.html")})
     want = E.get("CODE_SHA10")
 else:

@@ -3,6 +3,7 @@ is handed in), so the tests run this very code. SQLite keeps what must survive a
 memory only. One thread calls it. The game sends nothing while a fight is on: each side reports once it is over."""
 import contextlib
 import hashlib
+import ipaddress
 import json
 import re
 import secrets
@@ -14,6 +15,7 @@ CFG = {
     "queue_step": 50, "queue_every": 10,                       # past REACH: + step every so many s
     "queue_seen": 30, "queue_max": 900, "region_cost": 150,    # another region counts as so much rating, less with time
     "accept": 20, "connect": 60, "max_ping": 180, "avoid": 600, "last_rival": 60,
+    "cable_first": 20, "wifi_cost": 50,                        # (v57) so many s a player on cable is offered none on Wi-Fi; then the other cable counts as nearer
     "min_play": 20, "silent": 180, "silent_net": 300, "max_play": 3600,  # (silent_net, v29.5: after "net" the other game gets longer)
     "same_rival": 3, "free_net": 3, "flags_cooldown": 3, "cooldown": 1800, "decline_cooldown": 60,
     "session_days": 30, "min_version": 1, "same_ip": 0, "any_data": 0,
@@ -62,6 +64,7 @@ CREATE TABLE IF NOT EXISTS elo_log (id INTEGER PRIMARY KEY AUTOINCREMENT, match 
   r0 INTEGER NOT NULL, r1 INTEGER NOT NULL, d INTEGER NOT NULL, made INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS elo_log_match ON elo_log (match);
 CREATE UNIQUE INDEX IF NOT EXISTS elo_once ON elo_log (match) WHERE what = 'played';
+CREATE TABLE IF NOT EXISTS rescue (player TEXT PRIMARY KEY, code TEXT NOT NULL, made INTEGER NOT NULL);
 """
 SOCIAL = {"friends_max": 200, "asks_max": 50, "chat_keep": 100, "chat_len": 120, "online": 45, "history": 10, "profile": 30, "replay_max": 600_000}
 
@@ -175,11 +178,22 @@ def pass_ok(word, stored):
     return secrets.compare_digest(pass_hash(word, bytes.fromhex(stored.split(":")[0])), stored)
 
 
+def new_code():
+    """(v57) A recovery code: 60 bits in letters nobody takes for another (no 0, O, 1, I), shown once and kept as a digest."""
+    a = "".join(secrets.choice("23456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(12))
+    return "-".join((a[:4], a[4:8], a[8:]))
+
+
+def code_plain(code):
+    """As it was typed: small letters, spaces and dashes are all the same."""
+    return re.sub(r"[ \-]", "", code).upper()[:32] if isinstance(code, str) and len(code) <= 64 else ""
+
+
 NOBODY = "00" * 16 + ":" + "00" * 32  # (a wrong name costs as long as a wrong password)
 
 
 def check_name(name):
-    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9 _.\-]{1,13})[A-Za-z0-9]", name):
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9 _.\-]{1,18})[A-Za-z0-9]", name):  # (3 to 20, what the game says and lets type)
         raise Refused("bad name")
     plain = re.sub(r"[ _.\-]", "", name.lower()).translate(str.maketrans("43105", "aeios"))
     if any(w in plain for w in BAD):
@@ -205,6 +219,23 @@ def good_addr(a):
         return False
     n = [int(x) for x in m.groups()]
     return all(x <= 255 for x in n[:4]) and 1 <= n[4] <= 65535 and n[0] != 0 and n[0] < 224
+
+
+def outside(a):
+    """An address other homes can knock at ("a.b.c.d:port", or without the port): not a home network's own."""
+    try:
+        return ipaddress.IPv4Address(a.split(":")[0]).is_global
+    except ValueError:
+        return False
+
+
+def reachable(addrs, ip):
+    """(v57) A game that got no answer about its public address tells only its home network's, where nobody from outside can knock:
+    the address this service sees it under goes first, with the game's own port (most routers keep it)."""
+    if any(outside(a) for a in addrs) or not outside(ip):  # ("relay=..." is not one's own address: it does not count here)
+        return addrs
+    own = next((a for a in addrs if not a.startswith("relay=")), None)
+    return [f"{ip}:{own.rsplit(':', 1)[1]}"] + addrs[:3] if own else addrs
 
 
 class Casual:
@@ -242,7 +273,7 @@ class Casual:
     def quick(self, b, ip):
         self.clean()
         v, queue, who, data = b.get("v"), b.get("queue"), str(b.get("who") or ""), b.get("data", "")
-        addrs = self.addrs(b.get("addrs"))
+        addrs = reachable(self.addrs(b.get("addrs")), ip)
         if type(v) is not int or queue not in self.QUEUES or not re.fullmatch(r"[A-Za-z0-9]{8,24}", who):
             raise Refused("bad request")
         data = data if isinstance(data, str) and re.fullmatch(r"[0-9a-f]{16}", data) else ""
@@ -323,6 +354,80 @@ class Casual:
         return {"waiting": out}
 
 
+class Lobbies:
+    """The open lobbies (v57): what "Buscar salas" lists. A lobby lives in its owner's game and its code is the original game's
+    matchmaking service's, as ever; the owner's game only says here, every few seconds, that it is there. Memory only: one that
+    says nothing for a while is gone, and after a restart they all come back by themselves. A private lobby is listed without
+    its code, which its game never sends here."""
+    KEEP, MOST, EACH, SHOWN = 45, 500, 4, 100
+
+    def __init__(self, now):
+        self.now, self.rooms = now, {}
+
+    def clean(self):
+        t = self.now()
+        self.rooms = {w: r for w, r in self.rooms.items() if t - r["seen"] < self.KEEP}
+
+    @staticmethod
+    def number(b, key, low, high):
+        n = b.get(key)
+        if type(n) is not int or not low <= n <= high:
+            raise Refused("bad request")
+        return n
+
+    @staticmethod
+    def name(n):  # (as the lobby shows it: up to 20 letters; "|" parts a row's fields)
+        n = "".join(ch for ch in n if 32 <= ord(ch) < 127 and ch not in '"\\|') if isinstance(n, str) else ""
+        return n.strip()[:20] or "Player"
+
+    @staticmethod
+    def who(b):
+        w = b.get("who")
+        if not isinstance(w, str) or not re.fullmatch(r"[A-Za-z0-9]{16,24}", w):
+            raise Refused("bad request")
+        return w
+
+    @staticmethod
+    def same(b):
+        v, data = b.get("v"), b.get("data", "")
+        if type(v) is not int or not isinstance(data, str) or not re.fullmatch(r"[0-9a-f]{16}|", data):
+            raise Refused("bad request")
+        return v, data
+
+    def put(self, b, ip):
+        """The owner's word: `who` is a secret its game made up for this lobby (nobody else can change or close it)."""
+        self.clean()
+        w, (v, data), locked = self.who(b), self.same(b), b.get("locked")
+        code = b.get("code", "")
+        if type(locked) is not bool or not isinstance(code, str) or not re.fullmatch(r"[A-Z0-9]{6}" if not locked else "", code):
+            raise Refused("bad request")
+        most = self.number(b, "max", 2, 32)
+        r = {"v": v, "data": data, "code": code, "locked": locked, "name": self.name(b.get("name")),
+             "icon": self.number(b, "icon", 0, 999), "country": self.number(b, "country", 0, 999), "kind": self.number(b, "kind", 0, 1999),
+             "n": self.number(b, "n", 1, most), "max": most, "busy": self.number(b, "busy", 0, 1), "ip": ip, "seen": self.now()}
+        if w not in self.rooms:
+            if len(self.rooms) >= self.MOST or sum(1 for x in self.rooms.values() if x["ip"] == ip) >= self.EACH:
+                raise Refused("busy", 429)
+            r["made"], r["id"] = self.now(), secrets.randbelow(2**31 - 1) + 1
+        else:
+            r["made"], r["id"] = self.rooms[w]["made"], self.rooms[w]["id"]
+        self.rooms[w] = r
+        return {"ok": True, "id": r["id"]}  # (its own number: its game's list goes without it)
+
+    def close(self, b):
+        self.rooms.pop(self.who(b), None)
+        return {"ok": True}
+
+    def rows(self, b):
+        """Those a game can enter (same version, same data): first the ones with room that wait, the newest first."""
+        self.clean()
+        v, data = self.same(b)
+        rows = sorted((r for r in self.rooms.values() if r["v"] == v and r["data"] == data),
+                      key=lambda r: (r["n"] >= r["max"], r["busy"], -r["made"], r["id"]))
+        return {"rows": ["|".join(str(x) for x in (r["id"], r["name"], r["icon"], r["country"], r["kind"], r["n"], r["max"], r["busy"], int(r["locked"]), r["code"]))
+                         for r in rows[:self.SHOWN]], "total": len(rows)}
+
+
 class Core:
     def __init__(self, path, now, cfg=None, changed=None, rewards_conf=None):
         self.now, self.cfg = now, dict(CFG, **(cfg or {}))
@@ -345,6 +450,7 @@ class Core:
                 self.run(f"ALTER TABLE players ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
         self.live = {}     # player -> when it last asked anything (who is on line, for the friends' lists)
         self.casual = Casual(now)  # quick match without points (menus v7)
+        self.lobbies = Lobbies(now)  # the open lobbies (v57)
         self.queue = {}    # player -> {build, region, since, seen, ip}
         self.active = {}   # player -> match
         self.rooms = {}    # match -> {code, host, addrs: {side: [..]}, keys: {side: key}}
@@ -424,8 +530,34 @@ class Core:
         return {"ok": True}
 
     def new_pass(self, pid, stored):
-        self.run("UPDATE players SET pass = ? WHERE id = ?", stored, pid)
-        self.run("DELETE FROM sessions WHERE player = ?", pid)
+        """The sessions end, and so does the recovery code: whoever knew either is out."""
+        with self.tx():
+            self.run("UPDATE players SET pass = ? WHERE id = ?", stored, pid)
+            self.run("DELETE FROM sessions WHERE player = ?", pid)
+            self.run("DELETE FROM rescue WHERE player = ?", pid)
+
+    # (v57) the recovery code: one an account, good for one use
+    def rescue_set(self, pid, stored):
+        self.run("INSERT OR REPLACE INTO rescue VALUES (?,?,?)", pid, stored, self.now())
+
+    def rescue_of(self, name):
+        p = self.one("SELECT p.id, p.name, p.banned, r.code FROM players p JOIN rescue r ON r.player = p.id WHERE p.name = ?", name)
+        return p
+
+    def rescue_use(self, pid, code, stored):
+        """The new password, if that code is still the account's (two at once: the first one)."""
+        if not self.run("DELETE FROM rescue WHERE player = ? AND code = ?", pid, code):
+            raise Refused("wrong code", 403)
+        self.new_pass(pid, stored)
+
+    def wait_of(self, p):
+        """What a wait lasts in all and why: "flags" (doubtful matches) or "declined" (an offer turned down or not answered)."""
+        if p["cooldown"] <= self.now():
+            return 0, ""
+        long, began = self.cfg["cooldown"], p["cooldown"] - self.cfg["cooldown"]
+        if p["cooldown"] - self.now() > self.cfg["decline_cooldown"] or self.one("SELECT 1 FROM flags WHERE player = ? AND made BETWEEN ? AND ?", p["id"], began - 2, began + 2):
+            return long, "flags"
+        return self.cfg["decline_cooldown"], "declined"
 
     def profile(self, pid, country, icon, color):
         self.run("UPDATE players SET country = ?, icon = ?, color = ? WHERE id = ?", small(country, 0, 255), small(icon, -1, 160), small(color, 0, 23), pid)
@@ -440,11 +572,12 @@ class Core:
 
     def me(self, pid):
         p = self.one("SELECT * FROM players WHERE id = ?", pid)
-        n, season = self.place(p), self.season()
+        n, season, wait = self.place(p), self.season(), self.wait_of(p)
         return {"name": p["name"], "country": p["country"], "icon": p["icon"], "color": p["color"], "games": p["games"], "wins": p["wins"],
                 "streak": p["streak"], "best": p["best"], "placement": min(p["games"], self.cfg["placement"]), "placements": self.cfg["placement"],
                 "place": n, "placeCountry": self.place(p, p["country"]) if p["country"] else 0, "mmr": p["mmr"], "peak": p["peak"],
-                "tier": tier(p["mmr"]), "cooldown": max(0, p["cooldown"] - self.now()), "season": season["n"], "seasonLeft": max(0, season["ends"] - self.now())}
+                "tier": tier(p["mmr"]), "cooldown": max(0, p["cooldown"] - self.now()), "cooldownOf": wait[0], "cooldownWhy": wait[1],
+                "rescue": int(self.one("SELECT 1 FROM rescue WHERE player = ?", pid) is not None), "season": season["n"], "seasonLeft": max(0, season["ends"] - self.now())}
 
     def top(self, country):
         country = small(country, 0, 255)
@@ -464,7 +597,7 @@ class Core:
         with self.tx():
             for s in (0, 1):
                 self.run(f"UPDATE matches SET p{s} = ? WHERE p{s} = ?", gone, pid)
-            for t in ("flags", "sessions", "season_players"):
+            for t in ("flags", "sessions", "season_players", "rescue"):
                 self.run(f"DELETE FROM {t} WHERE player = ?", pid)
             for t in ("asks", "friends", "messages"):  # (nothing social of an account that is gone)
                 self.run(f"DELETE FROM {t} WHERE a = ? OR b = ?", pid, pid)
@@ -491,7 +624,7 @@ class Core:
     def data_allowed(self, build):
         return bool(self.cfg["any_data"]) or self.one("SELECT 1 FROM meta WHERE key = ?", "data." + build) is not None
 
-    def enqueue(self, pid, build, version, ip, region):
+    def enqueue(self, pid, build, version, ip, region, link=0):
         p = self.one("SELECT * FROM players WHERE id = ?", pid)
         if type(version) is not int or version < self.cfg["min_version"]:
             raise Refused("old version", 426)
@@ -505,7 +638,8 @@ class Core:
             raise Refused("in match", 409)
         old = self.queue.get(pid)
         key = f"{build}.{version}"
-        self.queue[pid] = {"build": key, "ip": ip, "region": region, "since": old["since"] if old and old["build"] == key else self.now(), "seen": self.now()}
+        self.queue[pid] = {"build": key, "ip": ip, "region": region, "since": old["since"] if old and old["build"] == key else self.now(), "seen": self.now(),
+                           "link": link if type(link) is int and link in (1, 2) else 0}  # (1 cable, 2 Wi-Fi, 0 not known: a game of before)
         self.ended.pop(pid, None)
         return self.state(pid)
 
@@ -530,25 +664,29 @@ class Core:
         for pid, q in self.queue.items():
             r = self.one("SELECT mmr FROM players WHERE id = ?", pid)
             if r:
-                groups.setdefault(q["build"], []).append((q["since"], pid, r["mmr"], q["ip"], q["region"]))
+                groups.setdefault(q["build"], []).append((q["since"], pid, r["mmr"], q["ip"], q["region"], q.get("link", 0)))
         for g in groups.values():  # (only the same game data and release meet)
             g.sort()
             taken = set()
-            for i, (since, a, ra, ipa, rga) in enumerate(g):
+            for i, (since, a, ra, ipa, rga, la) in enumerate(g):
                 if a in taken:
                     continue
                 best = None
-                for since2, b, rb, ipb, rgb in g[i + 1:]:
+                for since2, b, rb, ipb, rgb, lb in g[i + 1:]:
                     waited = now - min(since, since2)
                     most = reach(waited, c)
                     far = max(0, c["region_cost"] - 3 * waited) if rga != rgb else 0
                     cost = abs(ra - rb) + far
-                    if b in taken or cost > most or (best and cost >= best[0]) or (ipa == ipb and not c["same_ip"]):
+                    mixed = {la, lb} == {1, 2}  # (one on cable, one on Wi-Fi)
+                    if mixed and now - (since if la == 1 else since2) < c["cable_first"]:
+                        continue
+                    rank = cost + (c["wifi_cost"] if mixed else 0)  # (which of several; how far one may be is `cost` alone)
+                    if b in taken or cost > most or (best and rank >= best[0]) or (ipa == ipb and not c["same_ip"]):
                         continue
                     if (min(a, b), max(a, b)) in self.avoid or (self.last.get(a) == b or self.last.get(b) == a) and now - max(since, since2) < c["last_rival"]:
                         continue
                     if self.met(a, b) < c["same_rival"]:
-                        best = (cost, b)
+                        best = (rank, b)
                 if best:
                     taken |= {a, best[1]}
                     self.offer(a, best[1])
@@ -584,10 +722,15 @@ class Core:
         out = {"state": m["state"], "match": m["id"], "accepted": int(m[f"acc{s}"]), "rivalAccepted": int(m[f"acc{1 - s}"]),
                "left": max(0, self.cfg["accept"] - (self.now() - m["since"])) if m["state"] == "offer" else 0}
         if o:
-            out.update(rival=o["name"], rivalCountry=o["country"], rivalIcon=o["icon"], rivalTier=tier(o["mmr"]), rivalMmr=o["mmr"])
+            out.update(rival=o["name"], rivalCountry=o["country"], rivalIcon=o["icon"], rivalTier=tier(o["mmr"]), rivalMmr=o["mmr"],
+                       rivalLink=self.link_of(m["id"], o["id"]))
         if m["state"] == "connect":
             out["ticket"] = next(t for t, v in self.tickets.items() if v == (m["id"], s))
         return out
+
+    def link_of(self, match, pid):
+        """How a player of a match being set up reaches the internet, as their game said when it queued."""
+        return self.origin.get(match, {}).get(pid, {}).get("link", 0)
 
     def accept(self, pid, match, yes):
         m, s = self.mine(pid, match, "offer")
@@ -619,6 +762,8 @@ class Core:
     def failed(self, pid, match):
         """The two could not reach each other: nobody's fault."""
         m, s = self.mine(pid, match, "connect")
+        how = self.rooms.get(match, {}).get("how", {})
+        print("ranked: a pair could not connect; the addresses they told:", ", ".join(how.get(k, "none") for k in (0, 1)), flush=True)
         self.drop(m, "not connected", [], avoid=True)
         return self.state(pid)
 
@@ -626,6 +771,8 @@ class Core:
         m, s = self.mine(pid, match, "connect", "play")
         if type(ping) is not int or not -1 <= ping <= 5000:
             raise Refused("bad ping")
+        if not m[f"con{s}"]:  # (no name: how good the lines are, to see what a complaint is about)
+            print(f"ranked: a line was checked: {ping} ms,", ("link not known", "cable", "Wi-Fi")[self.link_of(match, pid)], flush=True)
         if m["state"] == "connect" and ping > self.cfg["max_ping"]:
             self.drop(m, "ping", [], avoid=True)
             return self.state(pid)
@@ -641,7 +788,7 @@ class Core:
         self.tickets = {t: v for t, v in self.tickets.items() if v[0] != match}
 
     # the hidden room: what the game's own room code expects of a matchmaking service (port/matchmaking, /v1/quick ...)
-    def room(self, what, b):
+    def room(self, what, b, ip=""):
         if what == "quick":
             ticket, addrs = b.get("ticket"), b.get("addrs")
             if not isinstance(ticket, str) or ticket not in self.tickets:
@@ -658,7 +805,8 @@ class Core:
                 raise Refused("bad request")
         r = self.rooms.setdefault(match, {"code": "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(6)), "host": s, "addrs": {}, "keys": {}})
         if what in ("quick", "addrs"):
-            r["addrs"][s] = addrs
+            r["addrs"][s] = reachable(addrs, ip)
+            r.setdefault("how", {})[s] = "public" if r["addrs"][s] is addrs and any(outside(a) for a in addrs) else "home only" if r["addrs"][s] is addrs else "home, and the one seen here"
         if what == "leave":
             return {"ok": True}
         m = self.one("SELECT * FROM matches WHERE id = ?", match)

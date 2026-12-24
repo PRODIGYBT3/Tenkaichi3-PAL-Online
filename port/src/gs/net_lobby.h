@@ -45,6 +45,7 @@ int NetIo_Connected(void);                /* the session has its other side (the
 int NetIo_Version(void);                  /* NET_VERSION */
 
 /* ---- net_lobby.c, for net.c ---- */
+uint32_t Lobby_Random(void);              /* (v57) a number nobody can guess, from the system */
 int Lobby_Active(void);                   /* this copy is in a lobby (owner or member) */
 int Lobby_InMatch(void);                  /* ... and in the lobby's match (its session) */
 void Lobby_Packet(const uint8_t *pkt, int n, const struct sockaddr_in *from, uint32_t type);
@@ -152,6 +153,7 @@ void Port_LobbySay(const char *text);     /* a line of chat to everyone in the l
 /* A new lobby, owned by this copy: with a room code (byCode) or on `port`. The rules to start from. 1 = under way. */
 int Port_LobbyCreate(int byCode, int port, int battle, int time, int speed, int rollback, int delay);
 void Port_LobbyNextTour(int on);         /* (v34) the next Port_LobbyCreate makes a tournament's lobby (32 places, no versus) */
+void Port_LobbyNextOpen(int on);         /* (v57) ... and a public one: in "Buscar salas" whoever sees it comes in (else its code is needed) */
 int Port_LobbyJoin(const char *address, int port); /* a lobby by its owner's address */
 int Port_NetLobbyOwnerSide(void);         /* in a lobby's match: the owner's side (0, 1; 2 a spectator); -1 not a lobby's match */
 /* The lobby's screen (src/menu/port_tbo.c) should be up: this copy is in a lobby, or was just told why it is not

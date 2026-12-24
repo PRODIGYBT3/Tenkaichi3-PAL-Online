@@ -94,9 +94,10 @@
 #include "net_lobby.h"
 #include "net_match.h"
 #include "net_relay.h"
+#include "net_rooms.h"
 
 #define MAGIC 0x4E335442u
-enum { T_HELLO = 1, T_HELLO_ACK = 2, T_SPEC_HELLO = 20, T_SPEC_NO = 22, SPEC_NO_VERSION = 1 };
+enum { T_HELLO = 1, T_HELLO_ACK = 2, T_PUNCH = 9, T_SPEC_HELLO = 20, T_SPEC_NO = 22, SPEC_NO_VERSION = 1 };
 enum { T_L_HELLO = 30, T_L_NO, T_L_STATE, T_L_ALIVE, T_L_GO, T_L_BACK, T_L_LEAVE, T_L_CLOSE, T_L_CHAT, T_L_SAID, T_L_INVITE, T_L_TOKEN,
        T_L_CMD /* (PAL port v29.7) member -> owner {id, number, what, a, b}: an order of the member the owner gave the lobby to */,
        T_L_PROBE /* (PAL port v31.3) the lines measured */,
@@ -220,6 +221,7 @@ static struct {
     int mode;                  /* 0 versus, 1 tournament, 2 (v31) teams of players */
     int tour3;                 /* (v33) a tournament of three fighters against three, each player with a whole team (not the relays of mode 2) */
     int fcr;                   /* (v45) the FCR mode: versus (mode 0) or (v46) a tournament (mode 1) with its own rules in the fight (src/battle/btl_fcr.c) */
+    int open;                  /* (v57) the owner: a public one, whoever sees it in "Buscar salas" comes in; else its code is needed */
     int tourLobby;             /* (v34) a tournament's lobby (the online menu's Tournament): mode 1 always, LOBBY_SLOTS places */
     int testFake;              /* (v34, testing: BT3_LOBBY_DO `fake n`) entrants with nobody behind them, drawn as gone: a bracket of 32 seen with few games */
     int entrants;              /* a tournament's player places (the Entrants rule, 2..8): places 0..entrants-1 */
@@ -515,6 +517,7 @@ static uint32_t os_random32(void) {
     v = (uint32_t)SDL_rand_bits() ^ (uint32_t)SDL_GetPerformanceCounter(); /* (only if the system had none to give) */
     return v;
 }
+uint32_t Lobby_Random(void) { return os_random32(); } /* (v57: net_rooms.c) */
 
 static void note_set(const char *text) {
     log_push("", text);
@@ -731,6 +734,8 @@ void Port_LobbySay(const char *text) {
 
 static int sNextTour;
 void Port_LobbyNextTour(int on) { sNextTour = on != 0; }
+static int sNextOpen;
+void Port_LobbyNextOpen(int on) { sNextOpen = on != 0; }
 
 int Port_LobbyCreate(int byCode, int port, int battle, int time, int speed, int rollback, int delay) {
     Cmd c;
@@ -744,7 +749,8 @@ int Port_LobbyCreate(int byCode, int port, int battle, int time, int speed, int 
     c.text[3] = (char)rollback;
     c.text[4] = (char)delay;
     c.text[5] = (char)sNextTour; /* (v34) */
-    sNextTour = 0;
+    c.text[6] = (char)sNextOpen; /* (v57) */
+    sNextTour = sNextOpen = 0;
     SDL_LockSpinlock(&sLock); /* (shown as under way at once) */
     memset(&sView, 0, sizeof(sView));
     sView.state = 1;
@@ -2820,6 +2826,7 @@ static void owner_start(int byCode, int port, const char *r) {
     sL.on = 1;
     sL.state = byCode ? 1 : 2;
     sL.byCode = byCode;
+    sL.open = r[6] != 0;
     sL.port = local;
     sL.battle = (int)(signed char)r[0] % 5;
     sL.time = (int)(signed char)r[1] % 5;
@@ -3202,6 +3209,31 @@ static void queue_run(void) {
     }
 }
 
+/* (v57) What "Buscar salas" says of this lobby while it is open with a code (net_rooms.c does the telling, on its own thread;
+   one by address is not in the list: there is no code to enter it with). */
+static void rooms_feed(void) {
+    extern int Port_ProfileGet(int what); /* net_profile.c */
+    PortRoom r;
+    int s;
+    if (sL.on != 1 || !sL.byCode || sL.code[0] == '\0' || sL.closing) {
+        Rooms_Say(NULL);
+        return;
+    }
+    memset(&r, 0, sizeof(r));
+    SDL_strlcpy(r.name, NetIo_MyName(), sizeof(r.name));
+    SDL_strlcpy(r.code, sL.code, sizeof(r.code));
+    r.icon = Port_ProfileGet(0);
+    r.country = Port_ProfileGet(1);
+    r.kind = ROOM_KIND(sL.mode, sL.battle, sL.mode != 2 && sL.fcr ? 1 : 0, sL.mode == 1 && sL.tour3 ? 1 : 0, sL.tourLobby ? 1 : 0);
+    r.max = places();
+    for (s = 0; s < r.max; s++) {
+        r.n += sL.slot[s] >= 0;
+    }
+    r.busy = sL.phase == 1 || sL.t.state == 1;
+    r.locked = !sL.open;
+    Rooms_Say(&r);
+}
+
 void Lobby_Tick(void) {
     static uint64_t last;
     uint64_t now = now_ns();
@@ -3214,6 +3246,24 @@ void Lobby_Tick(void) {
     if (sL.on != 0) {
         timers();
     }
+    rooms_feed();
+}
+
+/* (v57) The owner's knock from another port than the one its game told (its router gives every line one of its own): greeted
+   there too (net.c, lobby_knock_from, does the same for a match of two). */
+static void cand_knock(const struct sockaddr_in *from) {
+    int i, known = 0;
+    for (i = 0; i < sL.candCount; i++) {
+        if (same(from, &sL.cand[i])) {
+            return;
+        }
+        known |= i != sL.candRelay && from->sin_addr.s_addr == sL.cand[i].sin_addr.s_addr;
+    }
+    if (known && sL.candCount < MATCH_ADDRS + 1) {
+        sL.cand[sL.candCount++] = *from;
+        sL.helloNs = 0;
+        fprintf(stderr, "bt3: lobby: the owner knocks from another port than the one it told: answered there\n");
+    }
 }
 
 void Lobby_Pump(void) {
@@ -3221,6 +3271,7 @@ void Lobby_Pump(void) {
     struct sockaddr_in from;
     int n;
     tok_load();
+    rooms_feed();
     {
         static int begun;
         const char *e = getenv("BT3_LOBBY");
@@ -3234,6 +3285,7 @@ void Lobby_Pump(void) {
                     extern void Port_NetNameSet(const char *name);
                     Port_NetNameSet(getenv("BT3_NET_NAME"));
                 }
+                Port_LobbyNextOpen(getenv("BT3_LOBBY_OPEN") != NULL); /* (v57, testing: a public one) */
                 if (strncmp(e, "lobbyjoin:", 10) == 0 && sscanf(e + 10, "%127[^:]:%d", addr, &port) == 2) {
                     Port_LobbyJoin(addr, port);
                 } else if (strncmp(e, "lobbytour", 9) == 0) { /* (v34, testing: a tournament's lobby) */
@@ -3273,6 +3325,8 @@ void Lobby_Pump(void) {
                 Lobby_Packet(pkt, n, &from, type);
             } else if (type == T_HELLO || type == T_SPEC_HELLO) {
                 Lobby_Stranger(pkt, n, &from, type);
+            } else if (type == T_PUNCH && sL.on == 2 && sL.state == 1) {
+                cand_knock(&from);
             } else if (type == T_SPEC_NO && n >= 12 && sL.on == 2 && sL.state == 1 && sL.probe && same(&from, &sL.cand[0])
                        && get(pkt, 2) == SPEC_NO_VERSION) {
                 /* (the answer to the probe: a game at that address that is not a lobby of this release) */

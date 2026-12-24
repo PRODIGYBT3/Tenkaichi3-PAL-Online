@@ -232,27 +232,49 @@ int Port_NetActive(void);
 #define OPT_MARK 0x4F500000u
 static uint32_t sOpts[2]; /* by player: 0 = not known */
 
-static uint32_t own_options(void) {
-    const char *root = getenv("BT3_SAVES") != NULL ? getenv("BT3_SAVES") : "saves";
-    const char *carried = getenv("BT3_NET_OPTS"); /* (across the restart into the session: the save folder is the session's by then) */
+/* (v57) A new save and one from before have the port's own: camera type C, no shake (Save_PortOptions, sys/save.c; the mark is that one's). */
+static uint32_t options_in(const char *root) {
     char path[600];
-    unsigned char w[8];
-    uint32_t a = 0, b = 0;
+    unsigned char w[8], m[4];
+    uint32_t a = 2, b = 1;
     FILE *fp;
 
-    if (carried != NULL) {
-        return OPT_MARK | ((uint32_t)strtoul(carried, NULL, 0) & 0xFFFFu);
-    }
     snprintf(path, sizeof(path), "%s/card1/BASLUS-21678DBZT3/BASLUS-21678DBZT3", root);
     fp = fopen(path, "rb");
     if (fp != NULL) {
-        if (fseek(fp, 0x1694, SEEK_SET) == 0 && fread(w, 1, 8, fp) == 8) {
+        if (fseek(fp, 0x3FFC, SEEK_SET) == 0 && fread(m, 1, 4, fp) == 4 && memcmp(m, "O_57", 4) == 0 && fseek(fp, 0x1694, SEEK_SET) == 0 && fread(w, 1, 8, fp) == 8) {
             a = w[0] | (uint32_t)w[1] << 8 | (uint32_t)w[2] << 16 | (uint32_t)w[3] << 24;
             b = w[4] | (uint32_t)w[5] << 8 | (uint32_t)w[6] << 16 | (uint32_t)w[7] << 24;
         }
         fclose(fp);
     }
     return OPT_MARK | (a > 15 ? 0 : a) | (b > 15 ? 0 : b) << 8; /* (anything else: the defaults) */
+}
+
+/* The player's own, read before the save folder becomes the session's (Port_NetSessionBegin): in a match that began without the program starting
+   again they were looked for in the session's empty save, so every online match had camera A and the shake whatever each one had chosen. */
+static uint32_t sOwnOpts;
+
+static uint32_t own_options(void) {
+    const char *carried = getenv("BT3_NET_OPTS"); /* (across the restart into the session: the save folder is the session's by then) */
+
+    if (carried != NULL) {
+        return OPT_MARK | ((uint32_t)strtoul(carried, NULL, 0) & 0xFFFFu);
+    }
+    if (sOwnOpts != 0) {
+        return sOwnOpts;
+    }
+    return options_in(getenv("BT3_SAVES") != NULL ? getenv("BT3_SAVES") : "saves");
+}
+
+/* For the game (Save_PortOptions): 0 where every copy has to start from the game's own new save, a session or a replay. */
+int Port_OwnDefaults(void) {
+    int own = getenv("BT3_NET_HOST") == NULL && getenv("BT3_NET_JOIN") == NULL && getenv("BT3_NET_SPECTATE") == NULL && getenv("BT3_REPLAY") == NULL &&
+              getenv("BT3_DEMO") == NULL && !Port_NetActive();
+    if (own) {
+        fprintf(stderr, "bt3: save: camera type C and no screen shake, once\n");
+    }
+    return own;
 }
 
 static void opts_take(int player, const uint8_t *at) {
@@ -4324,6 +4346,7 @@ void Port_NetSessionBegin(int role, const char *address, int port) {
     /* the session's own save folder starts empty: both sides begin from the game's defaults */
     session_saves_empty();
     sVoiceAlt = own_voice_alt(); /* (before the save folder changes: it is read from the player's own) */
+    sOwnOpts = options_in(sSavesWasSet ? sSavesBefore : "saves"); /* (and the camera type and the shake) */
     put_env("BT3_SAVES", session_saves());
     snprintf(host, sizeof(host), "%d", port);
     snprintf(join, sizeof(join), "%s:%d", address, port);
@@ -4360,6 +4383,7 @@ void Port_NetSessionEnd(void) {
         sConnected = 0;
         PortChat_Reset();
         put_env("BT3_SAVES", sSavesWasSet ? sSavesBefore : NULL);
+        sOwnOpts = 0;
         return;
     }
     Match_Cancel(); /* (a host's room kept for spectators is given up) */
@@ -4372,6 +4396,7 @@ void Port_NetSessionEnd(void) {
     sSession = 0;
     PortChat_Reset();
     put_env("BT3_SAVES", sSavesWasSet ? sSavesBefore : NULL);
+    sOwnOpts = 0;
 }
 
 /* The session's start-up runs without picture and sound and without waiting for real time until the game has
@@ -4850,6 +4875,24 @@ static void lobby_permit_again(void) {
     }
 }
 
+/* (v57) The host's knock has come from an address the service did not tell of: its router gives every line a port of its own, so the
+   port that was told leads nowhere. This side's router let the knock in: the greeting goes back to where it came from. Only
+   from the computer the service told of (its number, whatever the port). */
+static void lobby_knock_from(const struct sockaddr_in *from) {
+    int i, known = sCodeSeenSet && from->sin_addr.s_addr == sCodeSeen.sin_addr.s_addr;
+    for (i = 0; i < sCodeAddrs; i++) {
+        if (same_addr(from, &sCodeAddr[i])) {
+            return;
+        }
+        known |= i != sCodeRelay && from->sin_addr.s_addr == sCodeAddr[i].sin_addr.s_addr;
+    }
+    if (known && sCodeAddrs < MATCH_ADDRS) {
+        sCodeAddr[sCodeAddrs++] = *from;
+        sLobbyLast = 0;
+        fprintf(stderr, "bt3: net: the other side knocks from another port than the one it told: answered there\n");
+    }
+}
+
 /* The host's lobby: someone wants to watch before the match has begun (wait, or no). */
 static void lobby_spec_hello(const uint8_t *pkt, int n, const struct sockaddr_in *from) {
     uint32_t why = spec_check(pkt, n);
@@ -5003,6 +5046,10 @@ int Port_LobbyPoll(void) {
         memcpy(&magic, pkt, 4);
         memcpy(&type, pkt + 4, 4);
         if (magic != MAGIC) {
+            continue;
+        }
+        if (type == T_PUNCH && sCodeMode && sLobbyRole != 1) {
+            lobby_knock_from(&from);
             continue;
         }
         if (type == T_LOBBY_INVITE && sLobbyRole != 1 && !sCodeMode && same_addr(&from, &sPeer)) {

@@ -1,7 +1,8 @@
-"""python port/ranked/deploy/pack10.py port/ranked <out folder> <port/ranked of commit 2b3c7a6: set 9, which is in Railway>   Builds the v10 deploy pack (v54: Elo, seasons; the panel too) of port/ranked: each file through ast.unparse (no comments), tested in a folder of its
+"""python port/ranked/deploy/pack10.py port/ranked <out folder> <port/ranked of commit 2b3c7a6: set 9, which is in Railway> [<port/ranked of commit
+841215e: what the PATCH10 in Railway gives>: then PATCH10 stays as it is there and only FIX10, the lines changed since, goes with it]   Builds the v10 deploy pack (v54: Elo, seasons; the panel too) of port/ranked: each file through ast.unparse (no comments), tested in a folder of its
 own with test.py and test_rewards.py, sent as a patch on set 9's code (PATCH10), and the loader BOOT10."""
 import ast, base64, difflib, hashlib, json, pathlib, shutil, subprocess, sys, zlib
-SRC = pathlib.Path(sys.argv[1]); OUT = pathlib.Path(sys.argv[2]); OLD = pathlib.Path(sys.argv[3])
+SRC = pathlib.Path(sys.argv[1]); OUT = pathlib.Path(sys.argv[2]); OLD = pathlib.Path(sys.argv[3]); LIVE = pathlib.Path(sys.argv[4]) if len(sys.argv) > 4 else SRC
 def sent(f):  # (docstrings and comments out: less to carry; the tests below run on what is sent)
     tree = ast.parse(f.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
@@ -27,7 +28,7 @@ code["panel.html"] = (SRC / "panel.html").read_text(encoding="utf-8").replace("\
 (OUT / "app" / "panel.html").write_text(code["panel.html"], encoding="utf-8", newline="\n")
 for f in ("test.py", "test_rewards.py"):
     shutil.copy(SRC / f, OUT / "app" / f)
-runs = [("test_rewards.py",), ("test.py", "Rules"), ("test.py", "Elo"), ("test.py", "Social", "CasualQuick"), ("test.py", "Bots"), ("test.py", "Served")]
+runs = [("test_rewards.py",), ("test.py", "Rules"), ("test.py", "Elo"), ("test.py", "Social", "CasualQuick", "OpenLobbies"), ("test.py", "Bots"), ("test.py", "Served")]
 procs = [(r, subprocess.Popen([sys.executable, "-I", *r], cwd=OUT / "app", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for r in runs]  # (side by side)
 bad = False
 for r, q in procs:
@@ -37,12 +38,16 @@ for r, q in procs:
 if bad: sys.exit("tests failed")
 for f, h9 in LIVE9.items(): assert hashlib.sha256(sent(OLD / f).encode()).hexdigest()[:16] == h9, f"{f}: not the set 9 that is live"
 assert code["rewards.py"] == sent(OLD / "rewards.py")  # (REWARDS9 serves)
-patch = {}
-for f in ("core.py", "server.py"):
-    was, now = sent(OLD / f).splitlines(True), code[f].splitlines(True)
-    patch[f] = [[i, j, "".join(now[k:l])] for tag, i, j, k, l in difflib.SequenceMatcher(None, was, now, autojunk=False).get_opcodes() if tag != "equal"]
-patch["panel.html"] = [[0, 0, code["panel.html"]]]  # (set 9 had none)
+def ops(was, now):
+    was, now = was.splitlines(True), now.splitlines(True)
+    return [[i, j, "".join(now[k:l])] for tag, i, j, k, l in difflib.SequenceMatcher(None, was, now, autojunk=False).get_opcodes() if tag != "equal"]
+patch = {f: ops(sent(OLD / f), sent(LIVE / f)) for f in ("core.py", "server.py")}
+panel = (LIVE / "panel.html").read_text(encoding="utf-8").replace("\r\n", "\n")
+patch["panel.html"] = [[0, 0, panel]]  # (set 9 had none)
+fix = {f: ops(sent(LIVE / f), code[f]) for f in ("core.py", "server.py")} | {"panel.html": ops(panel, code["panel.html"])}
+fix = {f: o for f, o in fix.items() if o}
 v = {"PATCH10": base64.b64encode(zlib.compress(json.dumps(patch, separators=(",", ":"), ensure_ascii=False).encode(), 9)).decode()}
+if fix: v["FIX10"] = json.dumps(fix, separators=(",", ":"), ensure_ascii=False)
 assert code["rewards.json"] == json.dumps(json.loads((OLD / "rewards.json").read_text(encoding="utf-8")), separators=(",", ":")).replace('"enabled":1', '"enabled":0')
 for k, s in v.items(): assert len(s.encode()) <= 32000, (k, len(s.encode()))
 h = hashlib.sha256()

@@ -94,7 +94,7 @@ static void Cz_HubGo(s32 t) {
     case 0:
     case 4: /* (v34) the Tournament: a lobby of its own */
         Snd_PlaySe(1, 1);
-        sTb->crCur = CR_OPEN;
+        sTb->crCur = CR_PUBLIC;
         sTb->crTour = t == 4;
         Tb_SetMode(TB_CREATE);
         break;
@@ -647,7 +647,7 @@ static void Cz_ProfileUpdate(s32 live) {
             Tb_Note(L("TU NOMBRE ES EL DE TU CUENTA: PARA OTRO, CIERRA SESI\xc3\x93N Y CREA OTRA CUENTA", "YOUR NAME IS YOUR ACCOUNT'S: FOR ANOTHER, LOG OUT AND CREATE ANOTHER ACCOUNT"));
         } else if (sCz.row == PZ_NAME) {
             Snd_PlaySe(1, 1);
-            Rk_Copy(sTb->typed, Port_NetNameGet(), 20);
+            Rk_Copy(sTb->typed, Port_NetNameGet(), 21);
             sTb->typedLen = Ps_Len(sTb->typed);
             Tb_SetMode(TB_NAME);
             sTb->keyRow = 0;
@@ -956,6 +956,7 @@ static void Cz_DrawNote(void) {
 
 static void Fr_FriendsDraw(void); /* (menus v7: port_tbo_fr.h) */
 static void Fr_ChatDraw(void);
+static void Rm_Draw(void); /* (v57: port_tbo_rm.h) */
 static void Cz_Draw(void) {
     Cz_Geo();
     if (sCz.bubble < 1000) sCz.bubble++;
@@ -974,6 +975,8 @@ static void Cz_Draw(void) {
         Rk_ProfileDraw();
     } else if (sTb->mode == TB_ACCOUNT) {
         Rk_AccountDraw();
+    } else if (sTb->mode == TB_ROOMS) {
+        Rm_Draw();
     } else {
         Cz_DrawProfile();
         if (sCz.pop == CZ_POP_DELETE) Cz_DrawDelete();
@@ -1184,6 +1187,7 @@ static char *Cz_ModeTitle(s32 mode, char *english) {
     case TB_RANKING: return L("Clasificaci\xc3\xb3n", "Rankings");
     case TB_RKPROFILE: return L("Perfil competitivo", "Competitive profile");
     case TB_ACCOUNT: return L("Cuenta", "Account");
+    case TB_ROOMS: return L("Buscar salas", "Find Lobbies");
     case TB_OPTIONS: return L("Opciones", "Options");
     case TB_ADDR: return L("Por direcci\xc3\xb3n", "Join by Address");
     }

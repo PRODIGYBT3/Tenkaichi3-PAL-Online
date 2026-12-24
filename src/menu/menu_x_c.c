@@ -2087,6 +2087,13 @@ s32 Option_SetKeyMark(s32 row) {
     return ret;
 }
 
+#ifdef PORT /* (v57) camera type C, no shake: the port's own defaults (Save_PortOptions, sys/save.c) */
+#define OPT_CAMERA 2
+#define OPT_SHAKE 1
+#else
+#define OPT_CAMERA 0
+#define OPT_SHAKE 0
+#endif
 /* The "reset to defaults?" dialog of the three setting pages and of the screen adjustment. */
 void Option_UpdateReset(void) {
     s32 answer;
@@ -2112,13 +2119,13 @@ void Option_UpdateReset(void) {
             break;
         case 2:
             if (gOption->state == YOPT_SCR_RESET) {
-                if (gSaveData->screenX != 0 || gSaveData->screenY != 0 || gSaveData->unk1694 != 0 ||
-                    gSaveData->unk1698 != 0) {
+                if (gSaveData->screenX != 0 || gSaveData->screenY != 0 || gSaveData->unk1694 != OPT_CAMERA ||
+                    gSaveData->unk1698 != OPT_SHAKE) {
                     gOption->dirty = 1;
                 }
                 gSaveData->screenX = gSaveData->screenY = 0;
-                gSaveData->unk1694 = 0;
-                gSaveData->unk1698 = 0;
+                gSaveData->unk1694 = OPT_CAMERA;
+                gSaveData->unk1698 = OPT_SHAKE;
             } else if (gOption->state == YOPT_ADJUST_RESET) {
                 if (gSaveData->screenX != 0 || gSaveData->screenY != 0) {
                     gOption->dirty = 1;

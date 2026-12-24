@@ -16,17 +16,19 @@
 extern SDL_AudioDeviceID Port_AudioDevice(void); /* snd_adx.c */
 extern int Port_Setting(const char *name, int def);
 
-enum { SFX_MOVE, SFX_CONFIRM, SFX_BACK, SFX_ERROR, SFX_OPEN, SFX_CLOSE, SFX_SWEEP, SFX_FOUND, SFX_CHAMP, SFX_VS, SFX_VS_SHORT, SFX_COUNT };
-static const char *const kName[SFX_COUNT] = {"move", "confirm", "back", "error", "open", "close", "sweep", "found", "champ", "vs", "vs_short"};
+enum { SFX_MOVE, SFX_CONFIRM, SFX_BACK, SFX_ERROR, SFX_OPEN, SFX_CLOSE, SFX_SWEEP, SFX_FOUND, SFX_CHAMP, SFX_VS, SFX_VS_SHORT, SFX_RIVAL, SFX_COUNT };
+static const char *const kName[SFX_COUNT] = {"move", "confirm", "back", "error", "open", "close", "sweep", "found", "champ", "vs", "vs_short", "rival"};
 
 #define RATE 48000
 #define VOICES 4
 static struct { Sint16 *pcm; int n; } sSnd[SFX_COUNT];
-static struct { int id, at; float gain; } sVoice[VOICES];
+#define FADE (RATE / 4 * 2) /* (samples of both sides: a quarter of a second) */
+static struct { int id, at, out; float gain; } sVoice[VOICES]; /* out: what is left of its fade, 0 it is not being stopped */
 static Uint64 sLastMs[SFX_COUNT];
 static SDL_AudioStream *sStream;
 static SDL_Mutex *sLock;
 static int sTried;
+static int sLog; /* (testing) BT3_SFX_LOG=1: each sound's beginning and its last sample taken by the device */
 
 static void SDLCALL mix_cb(void *user, SDL_AudioStream *stream, int additional, int total) {
     static float buf[2048];
@@ -42,9 +44,17 @@ static void SDLCALL mix_cb(void *user, SDL_AudioStream *stream, int additional, 
             int id = sVoice[v].id;
             if (id < 0) continue;
             for (k = 0; k < n && sVoice[v].at < sSnd[id].n; k++) {
-                buf[k] += (float)sSnd[id].pcm[sVoice[v].at++] * sVoice[v].gain;
+                float g = sVoice[v].gain;
+                if (sVoice[v].out > 0) { /* (v57: stopped: down to nothing, then over) */
+                    g *= (float)sVoice[v].out / (float)FADE;
+                    if (--sVoice[v].out == 0) sVoice[v].at = sSnd[id].n - 1;
+                }
+                buf[k] += (float)sSnd[id].pcm[sVoice[v].at++] * g;
             }
-            if (sVoice[v].at >= sSnd[id].n) sVoice[v].id = -1;
+            if (sVoice[v].at >= sSnd[id].n) {
+                sVoice[v].id = -1;
+                if (sLog) fprintf(stderr, "bt3: menu sound %s: heard to its end\n", kName[id]);
+            }
         }
         SDL_UnlockMutex(sLock);
         for (k = 0; k < n; k++) { /* a soft limit: never a hard clip */
@@ -64,6 +74,7 @@ static void load(void) {
     int i, ok = 0;
 
     sTried = 1;
+    sLog = getenv("BT3_SFX_LOG") != NULL;
     for (i = 0; i < SFX_COUNT; i++) {
         char path[1024];
         SDL_AudioSpec spec;
@@ -111,7 +122,7 @@ void Port_MenuSfx(int id) {
     {
         int vol = Port_Setting("net_menu_sfx_vol", 70);
         volume = (float)(vol < 0 ? 0 : vol > 100 ? 100 : vol) / 100.0f;
-        /* (v49) a tournament's champion and the page before an online fight are no blips of a menu: whole, however low those are
+        /* (v49) a tournament's champion, the page before an online fight and (v57) a rival found are no blips of a menu: whole, however low those are
            kept (0 is silence for them too). At the player's 20 % they would hardly be heard. */
         if (id >= SFX_CHAMP && vol > 0)
             volume = 1.0f;
@@ -125,7 +136,22 @@ void Port_MenuSfx(int id) {
     if (free < 0) free = oldest; /* (all busy: the one furthest on gives way) */
     sVoice[free].id = id;
     sVoice[free].at = 0;
+    sVoice[free].out = 0;
     sVoice[free].gain = volume;
+    SDL_UnlockMutex(sLock);
+    if (sLog) fprintf(stderr, "bt3: menu sound %s: begins\n", kName[id]);
+}
+
+/* (v57) Menu sound `id` fades out, if it is being heard: the alert of a rival is long, and over once it has been answered. */
+void Port_MenuSfxStop(int id) {
+    int v;
+    if (sStream == NULL) return;
+    SDL_LockMutex(sLock);
+    for (v = 0; v < VOICES; v++) {
+        if (sVoice[v].id != id || sVoice[v].out > 0) continue;
+        sVoice[v].out = FADE;
+        if (sLog) fprintf(stderr, "bt3: menu sound %s: fades out after %d ms\n", kName[id], sVoice[v].at / 2 / (RATE / 1000));
+    }
     SDL_UnlockMutex(sLock);
 }
 

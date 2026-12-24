@@ -225,6 +225,7 @@ static const char *const sTbNames[] = {
 /* (PAL port) With the cosmic look and the menu's own sounds on, the screens' sounds are the new ones (port/src/gs/
    menu_sfx.c: 0 a move, 1 confirm, 2 back); else the game's, as before. */
 extern void Port_MenuSfx(int id);
+extern void Port_MenuSfxStop(int id);
 extern void Port_ChampPage(const void *view); /* (v49) port/src/gs/champ_ui.cpp: a PortLobbyView, or NULL: closed */
 extern void Port_MenuStyleTest(void);
 extern int Port_Setting(const char *name, int def);
@@ -297,6 +298,7 @@ extern void Port_SettingSave(const char *name, int value);
 extern void Port_SettingsWrite(void);
 #include "../../port/src/gs/net_ranked.h"
 #include "../../port/src/gs/net_lobby.h" /* the lobby (Port_LobbyView, Port_LobbyDo ...): plain C, its view has no pointers */
+#include "../../port/src/gs/net_rooms.h" /* (v57) the open lobbies */
 
 /* the screens */
 #define TB_HUB 0
@@ -318,6 +320,7 @@ extern void Port_SettingsWrite(void);
 #define TB_CHAT 16
 #define TB_OPTIONS 17 /* (v30.1) the classic look's own page for the options: port_tbo_cz_pages.h (17 was Replays, gone) */
 #define TB_RKPROFILE 18 /* (v54) a player's competitive profile: port_tbo_rk.h (18 was the rewards, gone) */
+#define TB_ROOMS 19 /* (v57) the open lobbies, "Buscar salas" of Quick Match: port_tbo_rm.h */
 #define TB_FIGHTERS 161
 #define TB_TOURNAMENT_STAGE 4 /* the World Tournament Stage, at noon */
 
@@ -333,9 +336,12 @@ extern void Port_SettingsWrite(void);
 #define HUB_COUNT 8
 
 /* New Lobby's rows (the rules are the lobby page's: its owner sets them there) */
-#define CR_OPEN 0 /* Open Lobby: a code from the matchmaking service, for Join */
-#define CR_ADDR 1 /* Host by Address: the lobby on this PC's port (setting net_port), for Join by Address */
-#define CR_COUNT 2
+#define CR_PUBLIC 0 /* (v57) a public lobby: a code from the matchmaking service, and in the list anyone can enter it from */
+#define CR_PRIVATE 1 /* a private one: its code, for Join; in the list it has a padlock */
+#define CR_ADDR 2 /* Host by Address: the lobby on this PC's port (setting net_port), for Join by Address */
+#define CR_COUNT 3
+#define QK_ROWS 4 /* Quick Match's rows: the battle, the region, the search, the open lobbies (v57) */
+#define QK_ROOMS 3
 #define CR_Y 110.0f  /* the first row's top */
 #define CR_STEP 34.0f /* from row to row */
 
@@ -377,6 +383,7 @@ typedef struct TboScreen {
     s32 delay;          /* -1 automatic, else frames */
     s32 roll;           /* 0 off, else frames (2..8) */
     s32 crCur;
+    s32 viaRooms;       /* (v57) the pages after the list of open lobbies go back to it */
     s32 crTour;         /* (v34) New Lobby makes a tournament's lobby (the online menu's Tournament) */
     s32 prCur;
     /* the keypad */
@@ -466,6 +473,11 @@ static char *sTbHubSay[HUB_COUNT] = {
 };
 static void Tb_LobbyOpen(void);
 static void Tb_LobbyCreate(s32 byCode);
+static void Rm_Open(void); /* (v57) port_tbo_rm.h: the open lobbies */
+static void Rm_Value(char *out, s32 max);
+static char *Rm_JoinHelp(void);
+static s32 Rm_Gone(const char *why);
+static void Rm_Focus(char *focus);
 /* Quick Match's Region: what the player chooses, and what the matchmaking service is told (port/matchmaking/worker.js:
    Auto takes the nearest first and everyone after 25 seconds; a region players placed in it first and everyone
    after 40; Anywhere whoever waits longest). */
@@ -514,6 +526,11 @@ static void Tb_SetMode(s32 mode) {
         sTb->modeT = 0;
     }
     sTb->mode = mode;
+}
+
+/* (v57) back from the pages a lobby is made or entered on */
+static void Tb_LobbyBack(void) {
+    Tb_SetMode(sTb->viaRooms ? TB_ROOMS : TB_HUB);
 }
 
 static void Tb_SaveChoices(void) {
@@ -744,7 +761,8 @@ static s32 Tb_SearchNews(void) {
         return 1;
     }
     if (state <= 0 && !sTb->found) {
-        if (state == -3) {
+        if (state == -3 && Rm_Gone(Port_LobbyError())) { /* (v57: chosen in the list, closed meanwhile) */
+        } else if (state == -3) {
             Tb_Say(Port_LobbyError()); /* (in the box: the network's reasons are long; whole lines of the catalog, sTbNetLines) */
             Tb_Note("THE CONNECTION WAS REFUSED");
         } else if (state == -4) {
@@ -906,16 +924,17 @@ static void Tb_QuickUpdate(s32 live) {
     Pad *pad = &gPad[0];
 
     Ps_Prompt(3, "Change");
-    Ps_Prompt(0, sTb->qkCur == 2 ? "Search" : "Next");
+    Ps_Prompt(0, sTb->qkCur == QK_ROOMS ? "See" : sTb->qkCur == 2 ? "Search" : "Next");
     Ps_Prompt(2, "Back");
     if (sTb->frames - sTb->asked > 1800) { /* how many wait in each queue, asked again every half minute */
         sTb->asked = sTb->frames;
         Port_LobbyQueuesAsk();
     }
+    Port_RoomsWatch(1); /* (v57: how many lobbies are open) */
     if (!live) {
         return;
     }
-    Ps_Move(&sTb->qkCur, 3);
+    Ps_Move(&sTb->qkCur, QK_ROWS);
     if (sTb->qkCur == 0 && Ps_Side() != 0) {
         sTb->queue = !sTb->queue;
         Snd_PlaySe(1, 0);
@@ -924,7 +943,9 @@ static void Tb_QuickUpdate(s32 live) {
         Snd_PlaySe(1, 0);
     }
     if (pad->gamePressed & (PADG_CROSS | PADG_START)) {
-        if (sTb->qkCur == 2 || (pad->gamePressed & PADG_START)) {
+        if (sTb->qkCur == QK_ROOMS) {
+            Rm_Open();
+        } else if (sTb->qkCur == 2 || (pad->gamePressed & PADG_START)) {
             Snd_PlaySe(1, 1);
             Tb_QuickStart();
         } else {
@@ -968,7 +989,7 @@ static void Tb_HubUpdate(s32 live) {
             break;
         case HUB_LOBBY:
             Snd_PlaySe(1, 1);
-            sTb->crCur = CR_OPEN;
+            sTb->crCur = CR_PUBLIC;
             sTb->crTour = 0;
             Tb_SetMode(TB_CREATE);
             break;
@@ -1003,15 +1024,15 @@ static void Tb_HubUpdate(s32 live) {
 }
 
 /* ---------------------------------------------------------------------------------------------- New Lobby */
-/* Two ways to open a lobby: Open Lobby (a code from the matchmaking service, for the others' Join) and Host by
-   Address (on this PC's port, for their Join by Address). Its rules are set on its page; it begins with the last
+/* Three ways to open a lobby: a public or a private one (a code from the matchmaking service, for the others' Join; the
+   public one is entered from the list of open lobbies too, v57) and Host by Address (on this PC's port, for their Join by Address). Its rules are set on its page; it begins with the last
    ones its owner set there. */
 static void Tb_CreateUpdate(s32 live) {
     Pad *pad = &gPad[0];
     s32 side;
 
     Ps_Prompt(3, "Change");
-    Ps_Prompt(0, sTb->crCur == CR_OPEN ? (sTb->crTour ? "Open Tournament" : "Open Lobby") : "Host by Address");
+    Ps_Prompt(0, "Open");
     Ps_Prompt(2, "Back");
     if (!live) {
         return;
@@ -1026,11 +1047,11 @@ static void Tb_CreateUpdate(s32 live) {
         Snd_PlaySe(1, 0);
     }
     if (pad->gamePressed & (PADG_CROSS | PADG_START)) {
-        Tb_LobbyCreate(sTb->crCur == CR_OPEN);
+        Tb_LobbyCreate(sTb->crCur != CR_ADDR);
     } else if (pad->gamePressed & PADG_TRIANGLE) {
         Snd_PlaySe(1, 2);
         Tb_SaveChoices();
-        Tb_SetMode(TB_HUB);
+        Tb_LobbyBack();
     }
 }
 
@@ -1254,7 +1275,8 @@ static void Tb_JoinUpdate(s32 live) {
             return;
         } else if (c == 27) { /* Esc: back, as triangle */
             Snd_PlaySe(1, 2);
-            Tb_SetMode(TB_HUB);
+            sTb->say = 0;
+            Tb_LobbyBack();
             return;
         } else if (c == 8) {
             Tb_CodeBack();
@@ -1288,7 +1310,8 @@ static void Tb_JoinUpdate(s32 live) {
         Tb_CodeBack();
     } else if (pad->gamePressed & PADG_TRIANGLE) {
         Snd_PlaySe(1, 2);
-        Tb_SetMode(TB_HUB);
+        sTb->say = 0;
+        Tb_LobbyBack();
     }
 }
 
@@ -1619,8 +1642,8 @@ static void Tb_DrawCreate(void) {
     Tb_DrawRowsAt(CR_COUNT, sTb->crCur, CR_Y, CR_STEP);
 }
 
-static char *sTbCreateLabel[CR_COUNT] = {"Open Lobby", "Host by Address"};
-static char *sTbCreateLabelTour[CR_COUNT] = {"Open Tournament", "Host by Address"}; /* (v34) */
+static char *sTbCreateLabel[CR_COUNT] = {"Public Lobby", "Private Lobby", "Host by Address"};
+static char *sTbCreateLabelTour[CR_COUNT] = {"Public Tournament", "Private Tournament", "Host by Address"}; /* (v34) */
 
 /* The value of New Lobby's row i ("" none). */
 static void Tb_CreateValue(char *out, s32 i) {
@@ -1628,7 +1651,7 @@ static void Tb_CreateValue(char *out, s32 i) {
     if (i == CR_ADDR) {
         sprintf(out, Tb_Fmt("PORT %d"), (int)sTb->port);
     } else {
-        Ps_Copy(out, "WITH A CODE", 32);
+        Ps_Copy(out, i == CR_PUBLIC ? "ANYONE COMES IN" : "ONLY WITH THE CODE", 32);
     }
 }
 
@@ -1860,8 +1883,8 @@ static void Tb_DrawSparText(void) {
 
 static void Tb_DrawQuick(void) {
     Tb_Hosts(TBO_HOSTS_MIC_WAVE, 404.0f, 350.0f, 240.0f);
-    Tb_DrawRows(3, sTb->qkCur, 110.0f);
-    Ps_Panel(TBO_KIT_WINDOW, 14.0f, 230.0f, 300.0f, 330.0f, 0x80);
+    Tb_DrawRows(QK_ROWS, sTb->qkCur, 110.0f);
+    Ps_Panel(TBO_KIT_WINDOW, 14.0f, 262.0f, 300.0f, 326.0f, 0x80);
 }
 
 static void Tb_DrawQuickText(void) {
@@ -1878,24 +1901,34 @@ static void Tb_DrawQuickText(void) {
     Ps_Text(266.0f, 151.0f, sTbRegionName[sTb->region], 0.54f, 150.0f, 3);
     Ps_Align(0);
     Ps_Text(36.0f, 183.0f, "Search", 0.66f, 110.0f, sTb->qkCur == 2 ? 1 : 0);
-    Ps_Text(28.0f, 238.0f, "WAITING RIGHT NOW", 0.52f, 0.0f, 2);
+    Ps_Text(36.0f, 217.0f, "Find Lobbies", 0.66f, 130.0f, sTb->qkCur == QK_ROOMS ? 1 : 0); /* (v57) */
+    Rm_Value(line, 128);
+    if (line[0] != 0) {
+        Ps_Align(2);
+        Ps_Text(266.0f, 219.0f, line, 0.54f, 104.0f, 3);
+        Ps_Align(0);
+    }
+    /* who waits in the queues (v57: on one line, the lobbies' row took the place) */
+    Ps_Text(28.0f, 271.0f, "WAITING RIGHT NOW", 0.52f, 90.0f, 2);
     for (q = 0; q < 2; q++) {
         s32 n = Port_LobbyQueueWaiting(q);
 
-        Ps_Text(36.0f, 262.0f + 22.0f * (f32)q, q ? "Teams" : "One on One", 0.56f, 120.0f, q == sTb->queue ? 1 : 0);
+        Ps_Text(q ? 172.0f : 36.0f, 298.0f, q ? "Teams" : "One on One", 0.56f, 84.0f, q == sTb->queue ? 1 : 0);
         if (n < 0) {
             sprintf(line, "...");
         } else {
-            sprintf(line, Tb_Fmt("%d WAITING"), (int)n);
+            sprintf(line, "%d", (int)n);
         }
         Ps_Align(2);
-        Ps_Text(286.0f, 264.0f + 22.0f * (f32)q, line, 0.5f, 120.0f, n > 0 ? 5 : 3);
+        Ps_Text(q ? 286.0f : 143.0f, 299.0f, line, 0.54f, 40.0f, n > 0 ? 5 : 3);
         Ps_Align(0);
     }
     /* (the queues count everyone; what the region choice means instead of the rules, which the hosts' line says) */
     sprintf(line, Tb_Fmt("PLAYERS THERE FIRST, EVERYONE AFTER %d S"), (int)QK_REGION_WIDEN);
-    Ps_Text(28.0f, 308.0f, sTb->region == 0 ? "RIVALS NEAR YOU FIRST, THEN ANYWHERE" : sTb->region == QK_REGIONS - 1 ? "THE NEXT RIVAL, WHEREVER: THE FASTEST" : line,
-            0.42f, 264.0f, 3);
+    Ps_Align(2);
+    Ps_Text(286.0f, 273.0f, sTb->region == 0 ? "RIVALS NEAR YOU FIRST, THEN ANYWHERE" : sTb->region == QK_REGIONS - 1 ? "THE NEXT RIVAL, WHEREVER: THE FASTEST" : line,
+            0.42f, 160.0f, 3);
+    Ps_Align(0);
 }
 
 /* (v30.1) The options of the other looks' hub (Cz_DrawOptions), as a page of the classic look: the same settings. */
@@ -2192,6 +2225,7 @@ static void Tb_LobbyCreate(s32 byCode) {
     Port_LobbyCancel();
     Port_NetNameSet(Port_NetNameGet());
     Port_LobbyNextTour(sTb->crTour); /* (v34) */
+    Port_LobbyNextOpen(byCode && sTb->crCur == CR_PUBLIC); /* (v57) */
     Port_LobbyCreate(byCode, byCode ? 0 : sTb->port, sTb->battle, sTb->time, sTb->speed, sTb->roll, sTb->delay + 1);
     Port_LobbyView(&sTbLv);
     Tb_LobbyOpen();
@@ -2736,7 +2770,7 @@ static void Tb_LobbyUpdate(s32 live) {
         if (sTb->lbChat) {
             Tb_ChatClose();
         }
-        Tb_SetMode(TB_HUB);
+        Tb_LobbyBack(); /* (v57: one chosen in the list: the list again) */
         return;
     }
     own = v->owner && v->phase == 0;
@@ -3984,8 +4018,12 @@ static char *Tb_Help(void) {
         return sTbHubSay[sTb->hubCur];
     case TB_CREATE:
         return sTb->crCur == CR_ADDR ? "No code: the others type your address and this port on Join by Address. Left / right, L1 / R1 change it."
+             : sTb->crCur == CR_PUBLIC ? "It is shown on Find Lobbies and anyone can come in. Set the rules on its page!"
                                      : "Your lobby gets a code: give it to your friends, they type it on Join. Set the rules on its page!";
     case TB_JOIN:
+        if (sTb->viaRooms) {
+            return Rm_JoinHelp(); /* (v57: a private one chosen in the list) */
+        }
         return "Enter the lobby's code, or Paste the one they sent you! Then Join: to play, or to watch from the stands.";
     case TB_ADDR:
         return "Type the lobby owner's address, and :port if it is not 7000. Then Join!";
@@ -3996,6 +4034,9 @@ static char *Tb_Help(void) {
     case TB_SPAR:
         return "Warm up at the tournament while we search! Pick yourself and a sparring partner.";
     case TB_QUICK:
+        if (sTb->qkCur == QK_ROOMS) {
+            return "See the lobbies that are open and enter the one you like.";
+        }
         return sTb->qkCur == 1 ? "Auto: rivals near you first. A region: players there first, everyone after 40 s. Anywhere: the fastest."
                                : "Pick a battle and we'll find you a rival! No time limit, and the game runs a little faster.";
     case TB_NAME:
@@ -4051,8 +4092,8 @@ static char *Tb_PageTitle(s32 mode, char **title) {
 
 /* Each page's title (by TB_ mode), as its heading shows it and the screen reader says it. */
 static char *Rk_Focus(void); /* port_tbo_rk.h */
-static char *sTbTitle[19] = {"Tenkaichi Budokai Online", "New Lobby", "Join", "Searching", "Profile", "Profile", "Quick Match",
-                             "Train While Waiting", "Tenkaichi Budokai Online", "Lobby", "Tournament", "Join by Address", "Ranked", "Rankings", "Account", "Friends", "Chat", "Options", "Competitive Profile"};
+static char *sTbTitle[20] = {"Tenkaichi Budokai Online", "New Lobby", "Join", "Searching", "Profile", "Profile", "Quick Match",
+                             "Train While Waiting", "Tenkaichi Budokai Online", "Lobby", "Tournament", "Join by Address", "Ranked", "Rankings", "Account", "Friends", "Chat", "Options", "Competitive Profile", "Find Lobbies"};
 
 /* ---- the screen reader (port/src/gs/a11y.c; silent unless the player has it on). The game's own screens are read
    from their state by port/src/a11y_game.c; these pages say what they show themselves: the page's title as it opens,
@@ -4114,7 +4155,8 @@ static void Tb_Speak(void) {
         Ps_Copy(focus, sTbHubName[sTb->hubCur], 160);
         break;
     case TB_CREATE: {
-        Ps_Copy(focus, sTbCreateLabel[sTb->crCur], 160);
+        if (sTb->crTour) Ps_Copy(focus, sTbCreateLabelTour[sTb->crCur], 160);
+        else Ps_Copy(focus, sTbCreateLabel[sTb->crCur], 160);
         Tb_CreateValue(part, sTb->crCur);
         if (part[0] != 0) {
             Ps_Cat(focus, ": ", 160);
@@ -4155,6 +4197,11 @@ static void Tb_Speak(void) {
         } else if (sTb->qkCur == 1) {
             Ps_Copy(focus, "Region: ", 160);
             Ps_Cat(focus, sTbRegionName[sTb->region], 160);
+        } else if (sTb->qkCur == QK_ROOMS) {
+            Rm_Value(part, 64);
+            Ps_Copy(focus, "Find Lobbies", 160);
+            Ps_Cat(focus, ": ", 160);
+            Ps_Cat(focus, part, 160);
         } else {
             Ps_Copy(focus, "Search", 160);
         }
@@ -4191,7 +4238,11 @@ static void Tb_Speak(void) {
     case TB_RANKED:
     case TB_RANKING:
     case TB_RKPROFILE:
+    case TB_ACCOUNT:
         Ps_Copy(focus, Rk_Focus(), 160);
+        break;
+    case TB_ROOMS:
+        Rm_Focus(focus);
         break;
     default:
         Ps_Copy(focus, "Name: ", 160);
@@ -4494,6 +4545,7 @@ static void Tb_DrawText(void) {
 #include "port_tbo_cz.h"
 #include "port_tbo_cz_pages.h"
 #include "port_tbo_rk.h"
+#include "port_tbo_rm.h" /* (v57) the open lobbies */
 #include "port_tbo_fr.h"
 #include "port_tbo_sel.h" /* (PAL port, menus v10) the new character and stage selects of the team battles */
 #include "port_tbo_rs.h" /* (v46) the new character select: duels and teams */
@@ -4551,6 +4603,7 @@ s32 PortTbo_Run(void) {
                              service's clock for the signed requests) */
     gPortTboSpar = 0;
     memset(&sRk, 0, sizeof(sRk)); /* (PAL port) the account, the ranked battles */
+    memset(&sRm, 0, sizeof(sRm));
     Port_RankedOpen(1);
     Port_RankedView(&sRkV);
     if (sRkV.state == RK_RESULT && !Port_LobbyWantsScreen()) { /* the result of a ranked match that ended, or one still to be reported */
@@ -4603,6 +4656,7 @@ s32 PortTbo_Run(void) {
         Ps_HotClear();
         switch (sTb->mode) {
         case TB_HUB:
+            sTb->viaRooms = 0;
             if (Cz_Style() == 0) {
                 Cz_HubUpdate(live);
             } else {
@@ -4653,6 +4707,9 @@ s32 PortTbo_Run(void) {
             break;
         case TB_ACCOUNT:
             Rk_AccountUpdate(live);
+            break;
+        case TB_ROOMS:
+            Rm_Update(live);
             break;
         case TB_FRIENDS:
             Fr_FriendsUpdate(live);

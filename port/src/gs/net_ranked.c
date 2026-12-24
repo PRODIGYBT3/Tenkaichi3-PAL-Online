@@ -29,12 +29,13 @@
 #include "net_ranked_url.h"
 #include "series.h"
 
-#define RANKED_CLIENT 13 /* what the service compares with its min_version, and pairs by (13: v54.1, the series menu between the fights; 12: v54, Elo from 1000, NET_VERSION 21; 11: v31, NET_VERSION 16; 10: v30, NET_VERSION 15; 9: v29.6, best of three; 8: v29.5, lost lines are void, outcome left; 7: v29.4, the rush finishers; 6: v29.3, the waves after their explosion; 5: v29.2, the waves' hit interval; 4: v29.1, the ranked rules check fixed; 3: v29, NET_VERSION 11, emotes; 2: before) */
+#define RANKED_CLIENT 14 /* what the service compares with its min_version, and pairs by (14: v57, each player's own camera and shake online, everybody updates; 13: v54.1, the series menu between the fights; 12: v54, Elo from 1000, NET_VERSION 21; 11: v31, NET_VERSION 16; 10: v30, NET_VERSION 15; 9: v29.6, best of three; 8: v29.5, lost lines are void, outcome left; 7: v29.4, the rush finishers; 6: v29.3, the waves after their explosion; 5: v29.2, the waves' hit interval; 4: v29.1, the ranked rules check fixed; 3: v29, NET_VERSION 11, emotes; 2: before) */
 
 extern int Match_HttpPost(const char *url, const char *json, char *out, size_t size); /* net_match.c */
 extern int Port_DataFingerprintNeed(void);
 extern int Port_DataFingerprint(unsigned long long *out);
 extern int Port_ProfileGet(int what);
+extern int Port_NetLinkKind(void); /* net_link.c: 1 cable, 2 Wi-Fi, 0 not known */
 extern void Port_ProfileSet(int what, int value);
 extern void Port_NetNameSave(const char *name);
 extern int Port_LobbyStartRanked(const char *url, const char *ticket); /* net.c */
@@ -64,7 +65,7 @@ static struct {
     char histName[24];
     char token[72], match[24], ticket[40];
     unsigned todo;                 /* RK_DO_ bits */
-    char user[20], pass[68];
+    char user[24], pass[68];
     int topCountry;
     int synced[3], syncKnown;      /* the profile as the service has it */
     int asked;
@@ -78,6 +79,9 @@ static struct {
     int again;                     /* (v57) a match called off before it began: the search goes on by itself, its request is on the way */
     int here;                      /* (v57) the match was played (or not) in this run of the program */
     int failed;                    /* (v57) its session ended before the service was told of it */
+    char rescue[24];               /* (v57) the recovery code that was typed */
+    Uint64 coolEnd;                /* (v57) when this player may search again, 0 now */
+    char alerted[24];              /* (v57) the last match whose rival was announced */
     Uint64 candAt, overAt, arrivedAt;
     int loaded;
     /* (menus v7) the fighters this side played with, and the match's replay to send once its result is known */
@@ -331,12 +335,18 @@ static void say_error(const char *err) { /* (with the lock) */
     if (err[0] != '\0') fprintf(stderr, "bt3: ranked: the service says: %s\n", err);
 }
 
+static SDL_AtomicInt sAlert; /* (v57) a rival was found: the window's icon asks for attention (GsGpu_TitlePoll) */
+int Port_RankedAlert(void) { return SDL_SetAtomicInt(&sAlert, 0); }
+
 static void no_session(void) { /* (with the lock) the token is worth nothing any more */
     sR.token[0] = '\0';
     sR.match[0] = sR.pendMatch[0] = sR.pending[0] = '\0';
     sR.todo = 0;
     sR.v.state = RK_LOGIN;
     sR.v.name[0] = '\0';
+    sR.v.asking = 0;
+    sR.v.hasRescue = -1;
+    sR.coolEnd = 0;
     sR.syncKnown = 0;
     account_save();
 }
@@ -356,7 +366,15 @@ static void take_me(const char *a) { /* (with the lock) */
     sR.v.peak = js_int(a, "peak", sR.v.mmr);
     sR.v.season = js_int(a, "season", 0);
     sR.v.seasonLeft = js_int(a, "seasonLeft", 0);
-    sR.v.cooldown = js_int(a, "cooldown", 0);
+    {   /* (v57) the wait goes on by itself from here; an older service does not say what it lasts nor why */
+        int left = js_int(a, "cooldown", 0), of = js_int(a, "cooldownOf", 0);
+        char why[16];
+        js_str(a, "cooldownWhy", why, sizeof(why));
+        sR.coolEnd = left > 0 ? SDL_GetTicks() + (Uint64)left * 1000 : 0;
+        sR.v.coolOf = (of >= left && of > 0 ? of : left > 60 ? 1800 : 60) * 1000;
+        sR.v.coolWhy = strcmp(why, "flags") == 0 || (why[0] == '\0' && left > 60) ? 2 : 1;
+        sR.v.hasRescue = js_int(a, "rescue", -1);
+    }
     sR.synced[0] = js_int(a, "icon", -1);
     sR.synced[1] = js_int(a, "country", 0);
     sR.synced[2] = js_int(a, "color", 0);
@@ -397,6 +415,7 @@ static void take_state(const char *a) { /* (with the lock) */
         sR.v.rivalCountry = js_int(a, "rivalCountry", 0);
         sR.v.rivalTier = js_int(a, "rivalTier", 0);
         sR.v.rivalMmr = js_int(a, "rivalMmr", 0);
+        sR.v.rivalLink = js_int(a, "rivalLink", -1);
         sR.v.accepted = js_int(a, "accepted", 0);
         sR.v.rivalAccepted = js_int(a, "rivalAccepted", 0);
         sR.v.left = js_int(a, "left", 0);
@@ -404,6 +423,10 @@ static void take_state(const char *a) { /* (with the lock) */
         sR.v.off[0] = '\0';
         if (st[0] == 'o') {
             sR.v.state = RK_OFFER;
+            if (strcmp(sR.alerted, m) != 0) { /* (v57) */
+                SDL_strlcpy(sR.alerted, m, sizeof(sR.alerted));
+                SDL_SetAtomicInt(&sAlert, 1);
+            }
         } else {
             char t[40];
             js_str(a, "ticket", t, sizeof(t));
@@ -425,6 +448,7 @@ static void take_state(const char *a) { /* (with the lock) */
         char why[24];
         if (sR.again) return; /* (the search's request is on its way) */
         if (was == RK_SEARCH && js_str(a, "why", why, sizeof(why)) && strcmp(why, "timeout") == 0) say_error("timeout");
+        if (was == RK_SEARCH || was == RK_OFFER || was == RK_CONNECT) sR.todo |= J_ME; /* (v57: an offer that was turned down has its wait: asked at once, not when the next search is refused) */
         sR.v.state = RK_IDLE;
     }
 }
@@ -612,7 +636,7 @@ static void take_rows(const char *a) { /* (with the lock) "name|country|icon|mmr
 
 /* The next thing to do (with the lock), 0 none now. */
 static unsigned next_job(void) {
-    static const unsigned order[] = {1u << RK_DO_LOGIN, 1u << RK_DO_REGISTER, J_FAILED, J_CONNECTED, J_REPORT, J_RESULT, 1u << RK_DO_LOGOUT, 1u << RK_DO_DELETE, 1u << RK_DO_CANCEL,
+    static const unsigned order[] = {1u << RK_DO_LOGIN, 1u << RK_DO_REGISTER, 1u << RK_DO_RESCUE, J_FAILED, J_CONNECTED, J_REPORT, J_RESULT, 1u << RK_DO_LOGOUT, 1u << RK_DO_DELETE, 1u << RK_DO_CODE, 1u << RK_DO_CANCEL,
                                      1u << RK_DO_ACCEPT, 1u << RK_DO_DECLINE, 1u << RK_DO_QUEUE, J_PROFILE, J_ME, 1u << RK_DO_REFRESH, 1u << RK_DO_TOP, 1u << RK_DO_HISTORY, J_REPLAY};
     size_t i;
     Uint64 now = SDL_GetTicks();
@@ -649,18 +673,29 @@ static int SDLCALL jobs_thread(void *arg) {
         rest[0] = '\0';
         SDL_UnlockMutex(sR.lock);
 
-        if (job == (1u << RK_DO_LOGIN) || job == (1u << RK_DO_REGISTER)) {
+        if (job == (1u << RK_DO_LOGIN) || job == (1u << RK_DO_REGISTER) || job == (1u << RK_DO_RESCUE)) {
+            char e3[48];
             SDL_LockMutex(sR.lock);
             js_esc(e1, sizeof(e1), sR.user);
             js_esc(e2, sizeof(e2), sR.pass);
+            js_esc(e3, sizeof(e3), sR.rescue);
             SDL_memset(sR.pass, 0, sizeof(sR.pass));
+            SDL_memset(sR.rescue, 0, sizeof(sR.rescue));
             sR.token[0] = '\0';
             SDL_UnlockMutex(sR.lock);
-            SDL_snprintf(rest, sizeof(rest), ",\"user\":\"%s\",\"pass\":\"%s\",\"country\":%d,\"icon\":%d,\"color\":%d", e1, e2, Port_ProfileGet(1), Port_ProfileGet(0), Port_ProfileGet(2));
-            ok = ask(job == (1u << RK_DO_LOGIN) ? "login" : "register", rest, a, sizeof(a), err, sizeof(err));
+            if (job == (1u << RK_DO_RESCUE)) { /* (v57) */
+                SDL_snprintf(rest, sizeof(rest), ",\"user\":\"%s\",\"code\":\"%s\",\"new\":\"%s\"", e1, e3, e2);
+            } else {
+                SDL_snprintf(rest, sizeof(rest), ",\"user\":\"%s\",\"pass\":\"%s\",\"country\":%d,\"icon\":%d,\"color\":%d%s", e1, e2, Port_ProfileGet(1), Port_ProfileGet(0), Port_ProfileGet(2),
+                             job == (1u << RK_DO_REGISTER) ? ",\"rescue\":true" : ""); /* (v57: this game shows the recovery code) */
+            }
+            ok = ask(job == (1u << RK_DO_LOGIN) ? "login" : job == (1u << RK_DO_RESCUE) ? "rescue" : "register", rest, a, sizeof(a), err, sizeof(err));
             SDL_memset(rest, 0, sizeof(rest));
             SDL_memset(e2, 0, sizeof(e2));
+            SDL_memset(e3, 0, sizeof(e3));
             SDL_LockMutex(sR.lock);
+            sR.v.asking = 0;
+            if (job == (1u << RK_DO_RESCUE) && strcmp(err, "no session") == 0) SDL_strlcpy(err, "not found", sizeof(err)); /* (a service that has no codes) */
             if (!ok) {
                 say_error("offline");
             } else if (err[0] != '\0') {
@@ -674,7 +709,8 @@ static int SDLCALL jobs_thread(void *arg) {
                     Port_NetNameSave(name);
                 }
                 sR.v.state = RK_IDLE;
-                sR.syncKnown = job == (1u << RK_DO_LOGIN) ? 2 : 1; /* (2: the service's profile is taken over once it has come) */
+                sR.syncKnown = job == (1u << RK_DO_REGISTER) ? 1 : 2; /* (2: the service's profile is taken over once it has come) */
+                if (js_str(a, "code", sR.v.rescue, sizeof(sR.v.rescue))) sR.v.rescueWhy = job == (1u << RK_DO_REGISTER) ? 1 : 3; /* (v57: to be shown once; never written anywhere) */
                 sR.todo |= J_ME | 1u << RK_DO_REFRESH;
                 say_error("");
                 account_save();
@@ -815,12 +851,12 @@ static int SDLCALL jobs_thread(void *arg) {
             continue;
         }
         {
-            const char *what = job == (1u << RK_DO_LOGOUT) ? "logout" : job == (1u << RK_DO_DELETE) ? "delete" : job == (1u << RK_DO_CANCEL) ? "cancel" : job == (1u << RK_DO_ACCEPT) || job == (1u << RK_DO_DECLINE) ? "accept" :
+            const char *what = job == (1u << RK_DO_LOGOUT) ? "logout" : job == (1u << RK_DO_DELETE) ? "delete" : job == (1u << RK_DO_CODE) ? "rescue_new" : job == (1u << RK_DO_CANCEL) ? "cancel" : job == (1u << RK_DO_ACCEPT) || job == (1u << RK_DO_DECLINE) ? "accept" :
                                job == (1u << RK_DO_QUEUE) ? "queue" : job == (1u << RK_DO_TOP) ? "top" : job == (1u << RK_DO_HISTORY) ? "history" : job == J_PROFILE ? "profile" : job == J_FAILED ? "failed" : job == (1u << RK_DO_REFRESH) ? "wait" : "me";
             int country;
             SDL_LockMutex(sR.lock);
             country = sR.topCountry;
-            if (job == (1u << RK_DO_DELETE)) {
+            if (job == (1u << RK_DO_DELETE) || job == (1u << RK_DO_CODE)) {
                 js_esc(e2, sizeof(e2), sR.pass);
                 SDL_memset(sR.pass, 0, sizeof(sR.pass));
                 SDL_snprintf(rest, sizeof(rest), ",\"pass\":\"%s\"", e2);
@@ -830,12 +866,12 @@ static int SDLCALL jobs_thread(void *arg) {
                 SDL_snprintf(rest, sizeof(rest), ",\"match\":\"%s\"", match);
             } else if (job == (1u << RK_DO_QUEUE)) {
                 fprintf(stderr, "bt3: ranked: searching with the game data %s\n", sR.v.code);
-                SDL_snprintf(rest, sizeof(rest), ",\"build\":\"%s\",\"ver\":%d", sR.v.code, RANKED_CLIENT);
+                SDL_snprintf(rest, sizeof(rest), ",\"build\":\"%s\",\"ver\":%d,\"link\":%d", sR.v.code, RANKED_CLIENT, sR.v.link);
             } else if (job == (1u << RK_DO_TOP)) {
                 SDL_snprintf(rest, sizeof(rest), ",\"country\":%d", country);
             } else if (job == (1u << RK_DO_HISTORY)) {
                 js_esc(e1, sizeof(e1), sR.histName);
-                SDL_snprintf(rest, sizeof(rest), ",\"name\":\"%s\"", e1);
+                SDL_snprintf(rest, sizeof(rest), ",\"user\":\"%s\"", e1);
             } else if (job == J_PROFILE) {
                 SDL_snprintf(rest, sizeof(rest), ",\"icon\":%d,\"country\":%d,\"color\":%d", Port_ProfileGet(0), Port_ProfileGet(1), Port_ProfileGet(2));
             }
@@ -844,6 +880,7 @@ static int SDLCALL jobs_thread(void *arg) {
             SDL_memset(rest, 0, sizeof(rest));
             SDL_memset(e2, 0, sizeof(e2));
             SDL_LockMutex(sR.lock);
+            if (job == (1u << RK_DO_CODE)) sR.v.asking = 0;
             if (!ok) {
                 if (sR.v.state == RK_START || job == J_ME || job == (1u << RK_DO_REFRESH)) {
                     if (sR.v.state != RK_PLAY && sR.v.state != RK_RESULT && sR.v.state != RK_LOGIN) sR.v.state = RK_OFF;
@@ -865,6 +902,12 @@ static int SDLCALL jobs_thread(void *arg) {
             } else if (job == (1u << RK_DO_LOGOUT) || job == (1u << RK_DO_DELETE)) {
                 no_session();
                 say_error(job == (1u << RK_DO_DELETE) ? "deleted" : "");
+            } else if (job == (1u << RK_DO_CODE)) { /* (v57) */
+                if (js_str(a, "code", sR.v.rescue, sizeof(sR.v.rescue))) {
+                    sR.v.rescueWhy = sR.v.hasRescue == 1 ? 2 : 4;
+                    sR.v.hasRescue = 1;
+                }
+                SDL_memset(a, 0, sizeof(a));
             } else if (job == (1u << RK_DO_TOP)) {
                 take_rows(a);
             } else if (job == (1u << RK_DO_HISTORY)) {
@@ -943,6 +986,7 @@ static void begin(void) {
     sR.lock = SDL_CreateMutex();
     sR.cond = SDL_CreateCondition();
     sR.cand = -1;
+    sR.v.hasRescue = -1;
     SDL_LockMutex(sR.lock);
     account_load();
     sR.v.state = sR.token[0] != '\0' ? RK_START : RK_LOGIN;
@@ -1002,14 +1046,21 @@ static void test_card(PortRankedView *v) {
 
 void Port_RankedView(PortRankedView *out) {
     unsigned long long fp = 0;
+    int link = Port_NetLinkKind(); /* (asked here, in the game's own thread; it asks Windows once a minute at most) */
     begin();
     SDL_LockMutex(sR.lock);
+    sR.v.link = link;
     if (sR.v.code[0] == '\0' && Port_DataFingerprintNeed() == 1 && Port_DataFingerprint(&fp) == 1) {
         SDL_snprintf(sR.v.code, sizeof(sR.v.code), "%016llx", fp);
     }
     *out = sR.v;
     out->resSeries[0] = sR.series[0];
     out->resSeries[1] = sR.series[1];
+    {   /* (v57) the wait, as it stands now: its last second is shown whole */
+        Uint64 now = SDL_GetTicks();
+        out->coolMs = sR.coolEnd > now ? (int)(sR.coolEnd - now) : 0;
+        out->cooldown = (out->coolMs + 999) / 1000;
+    }
     SDL_UnlockMutex(sR.lock);
     test_card(out);
 }
@@ -1055,6 +1106,20 @@ int Port_RankedFight(int i, PortRankedFight *out) {
 /* (testing: net.c, BT3_TEST_MUTE_FIGHT) the fights of this ranked match that somebody won */
 int Port_RankedFightsOver(void) { return sR.v.state == RK_PLAY ? sR.series[0] + sR.series[1] : 0; }
 
+/* (v57) the password is forgotten: a new one, with the account's recovery code */
+int Port_RankedRescue(const char *name, const char *code, const char *pass) {
+    begin();
+    SDL_LockMutex(sR.lock);
+    SDL_strlcpy(sR.user, name, sizeof(sR.user));
+    SDL_strlcpy(sR.rescue, code, sizeof(sR.rescue));
+    SDL_strlcpy(sR.pass, pass, sizeof(sR.pass));
+    sR.v.asking = 1;
+    sR.todo |= 1u << RK_DO_RESCUE;
+    SDL_BroadcastCondition(sR.cond);
+    SDL_UnlockMutex(sR.lock);
+    return 1;
+}
+
 int Port_RankedDo(int what, int a, const char *s, const char *t) {
     begin();
     SDL_LockMutex(sR.lock);
@@ -1062,8 +1127,15 @@ int Port_RankedDo(int what, int a, const char *s, const char *t) {
     case RK_DO_LOGIN:
     case RK_DO_REGISTER:
     case RK_DO_DELETE:
+    case RK_DO_CODE:
+        if (what != RK_DO_DELETE) sR.v.asking = 1;
         if (s != NULL) SDL_strlcpy(sR.user, s, sizeof(sR.user));
         if (t != NULL) SDL_strlcpy(sR.pass, t, sizeof(sR.pass));
+        break;
+    case RK_DO_SEEN:
+        SDL_memset(sR.v.rescue, 0, sizeof(sR.v.rescue));
+        sR.v.rescueWhy = 0;
+        what = 0;
         break;
     case RK_DO_TOP: sR.topCountry = a; break;
     case RK_DO_HISTORY: SDL_strlcpy(sR.histName, s != NULL ? s : "", sizeof(sR.histName)); break;

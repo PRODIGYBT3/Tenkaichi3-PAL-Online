@@ -31,6 +31,36 @@ static const char *path(void) {
     return p == NULL ? "bt3_settings.txt" : p[0] == '\0' ? NULL : p;
 }
 
+/* (v57, asked for by the user) 60 FPS for everybody, once: a new player and one who updates. Then it is what the player chooses ("fps_v57" says that
+   it was done; it is written with the next change of any setting, and until then this gives the same again). */
+static void set_once(const char *name, int value) {
+    int i, had = 0;
+
+    for (i = 0; i < sCount; i++) {
+        if (strcmp(sSet[i].name, name) == 0) {
+            sSet[i].value = value;
+            had = 1;
+        }
+    }
+    if (!had && sCount < MAX_SETTINGS) {
+        strcpy(sSet[sCount].name, name);
+        sSet[sCount++].value = value;
+    }
+    sDirty = 1;
+}
+
+static void new_defaults(void) {
+    int i;
+
+    for (i = 0; i < sCount; i++) {
+        if (strcmp(sSet[i].name, "fps_v57") == 0) {
+            return;
+        }
+    }
+    set_once("interp", 1);
+    set_once("fps_v57", 1);
+}
+
 static void load(void) {
     char line[640], name[24];
     int value;
@@ -59,6 +89,7 @@ static void load(void) {
     if (fp != NULL) {
         fclose(fp);
     }
+    new_defaults();
 }
 
 /* The saved value of a setting, or `def` when the file does not have it. */

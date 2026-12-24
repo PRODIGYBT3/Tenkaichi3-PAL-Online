@@ -94,6 +94,12 @@ void GsGpu_TitlePoll(void) {
         SDL_SetWindowTitle(sWindow, "Tenkaichi3Decomp [modified game data]");
         done = 1;
     }
+    {   /* (v57) ranked: a rival is found and the player is in another window: the icon in the task bar stays lit until the game is back in front */
+        extern int Port_RankedAlert(void); /* net_ranked.c */
+        if (Port_RankedAlert() && sWindow != NULL && !(SDL_GetWindowFlags(sWindow) & SDL_WINDOW_INPUT_FOCUS)) {
+            fprintf(stderr, "bt3: ranked: the window asks for attention%s\n", SDL_FlashWindow(sWindow, SDL_FLASH_UNTIL_FOCUSED) ? "" : ": not possible here");
+        }
+    }
 }
 static int sFullscreen;
 static float sWantAspect;

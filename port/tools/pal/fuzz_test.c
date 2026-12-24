@@ -10,6 +10,7 @@ int Port_DataFingerprintNeed(void) { return 0; } int Port_DataFingerprint(unsign
 int Port_ProfileGet(int w) { return w; } void Port_ProfileSet(int w, int v) { (void)w; (void)v; } void Port_NetNameSave(const char *n) { (void)n; }
 int Port_LobbyStartRanked(const char *u, const char *t) { (void)u; (void)t; return -1; } int Port_LobbyPoll(void) { return 0; } void Port_LobbyCancel(void) {} void Port_LobbyLaunch(void) {}
 void Port_NetLeave(void) {} int Port_NetSession(void) { return 0; } int Port_NetRankedPing(void) { return -2; } int Port_NetApart(void) { return 0; } int Port_NetMe(void) { return 0; }
+int Port_NetLinkKind(void) { return 1; } const char *Port_L(const char *es, const char *en) { (void)es; return en; } int Port_NetReplayTake(uint8_t **d, size_t *s) { (void)d; *s = 0; return 0; } int Port_NetOtherLeft(void) { return 0; } int Port_NetStalledMs(void) { return 0; }
 int Port_BattleOutcome(int *w) { *w = 0; return -1; } void NetIo_End(int w, const char *n) { (void)w; (void)n; } int Port_NetRanked(void) { return 0; }
 #include "../../src/gs/net_ranked.c"
 static void put(const char *p, const void *d, size_t n) { FILE *f = fopen(p, "wb"); fwrite(d, 1, n, f); fclose(f); }
@@ -36,7 +37,7 @@ int main(int argc, char **argv) {
     for (i = 0; i < 390; i++) { char n[24]; snprintf(n, sizeof(n), "opt_%d", i); bad += Port_Setting(n, -1) != i * 7 - 300; }
     /* the stop between the two steps: only the .new is there */
     { char q[520]; snprintf(q, sizeof(q), "%s.new", p); rename(p, q); sCount = sTextCount = 0; load(); bad += Port_Setting("opt_5", -1) != 5 * 7 - 300; remove(q); }
-    remove(p); sCount = sTextCount = 0; load(); bad += Port_Setting("interp", 0) != 0;
+    remove(p); sCount = sTextCount = 0; load(); bad += Port_Setting("interp", 0) != 1; /* (v57: 60 FPS without a file) */
     printf("settings: %d wrong\n", bad);
     /* the account file and the answers */
     for (i = 0; i < 3000; i++) {

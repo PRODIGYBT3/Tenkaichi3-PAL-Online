@@ -324,9 +324,11 @@ void PortInput_TboClipboard(void) {
     paste = sTboPasteDue;
     sTboPasteDue = 0;
     memcpy(text, sTboCopy, sizeof(text));
+    if (due) memset(sTboCopy, 0, sizeof(sTboCopy)); /* (v57: it may be an account's recovery code) */
     SDL_UnlockSpinlock(&sTboLock);
     if (due) {
         SDL_SetClipboardText(text);
+        memset(text, 0, sizeof(text));
     }
     if (paste) {
         char *clip = SDL_GetClipboardText();

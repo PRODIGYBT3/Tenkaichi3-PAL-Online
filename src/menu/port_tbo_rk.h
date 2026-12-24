@@ -11,11 +11,53 @@
 #define RK_RED (Cz_S2() ? Cz_C(0xFF, 0xA0, 0xA8) : CZ_RED)
 
 static PortRankedView sRkV;
+
+/* (v57) how somebody reaches the internet: the battle plates' signs (net_plates_ui.cpp) and the word, in a pill `h` high with
+   its middle at y. Returns its width; alpha 0 only measures it. */
+static char *Rk_LinkWord(s32 k) {
+    return k == 1 ? L("Cable", "Cable") : k == 2 ? L("Wifi", "Wi-Fi") : L("Desconocida", "Unknown");
+}
+static f32 Rk_Link(s32 k, f32 x, f32 y, f32 h, s32 a) {
+    char *s = Rk_LinkWord(k);
+    f32 z = h * 0.52f, w = h + Cz_TextW(0, s, z) + h * 0.42f, m = h * 0.84f, cx = x + h * 0.5f;
+    u32 ink = k == 1 ? Cz_C(0xFF, 0xFF, 0xFF) : k == 2 ? Cz_C(0x78, 0xE6, 0xFF) : Cz_C(0xB9, 0xC4, 0xD6);
+    u32 c = Ps_Tint(k == 1 ? Ps_Rgba(0xFF, 0xFF, 0xFF, 0xFF) : Ps_Rgba(0x78, 0xE6, 0xFF, 0xFF));
+    s32 r, i;
+
+    if (a <= 0) return w;
+    Cz_Nine(TBO_CZ_DOT, x, y - h * 0.5f, x + w, y + h * 0.5f, h * 0.5f,
+            Ps_Tint(k == 1 ? Ps_Rgba(0x90, 0x98, 0xA8, 0xFF) : k == 2 ? Ps_Rgba(0x48, 0x98, 0xB0, 0xFF) : Ps_Rgba(0x68, 0x70, 0x80, 0xFF)), a);
+    Cz_Nine(TBO_CZ_DOT, x + 2.0f, y - h * 0.5f + 2.0f, x + w - 2.0f, y + h * 0.5f - 2.0f, h * 0.5f - 2.0f, Ps_Tint(Ps_Rgba(0x08, 0x10, 0x24, 0xFF)), a);
+    if (k == 2) { /* a dot and three arcs over it */
+        f32 oy = y + m * 0.26f;
+        Mx_Dot(cx, oy, m * 0.085f, c, a);
+        for (r = 1; r <= 3; r++) {
+            for (i = 0; i <= 12 * r; i++) {
+                f32 g = 3.14159f * (-0.76f + 0.52f * (f32)i / (f32)(12 * r));
+                Mx_Dot(cx + cosf(g) * m * 0.155f * (f32)r, oy + sinf(g) * m * 0.155f * (f32)r, m * 0.053f, c, a);
+            }
+        }
+    } else if (k == 1) { /* three boxes joined */
+        f32 b = m * 0.105f, ty = y - m * 0.17f, by = y + m * 0.2f, my = y + m * 0.02f, d = m * 0.21f, t = m * 0.075f;
+        Mx_Line(cx, ty, cx, my, t, c, a);
+        Mx_Line(cx - d, my, cx + d, my, t, c, a);
+        Mx_Line(cx - d, my, cx - d, by, t, c, a);
+        Mx_Line(cx + d, my, cx + d, by, t, c, a);
+        Cz_Nine(TBO_CZ_BOX, cx - b, ty - b, cx + b, ty + b, 1.5f, c, a);
+        Cz_Nine(TBO_CZ_BOX, cx - d - b, by - b, cx - d + b, by + b, 1.5f, c, a);
+        Cz_Nine(TBO_CZ_BOX, cx + d - b, by - b, cx + d + b, by + b, 1.5f, c, a);
+    } else {
+        Cz_Text(0, cx, y, m * 0.62f, "?", 0.0f, 1, ink, ink, Ps_Rgba(0x08, 0x10, 0x24, 0x80), a);
+    }
+    Cz_Text(0, x + h * 1.04f, y, z, s, 0.0f, 0, ink, ink, Ps_Rgba(0x08, 0x10, 0x24, 0x80), a);
+    return w;
+}
 static PortRankedHist sRkH; /* the competitive profile on the screen */
 static struct {
     s32 cur, top, country, seenGen, errGen;
-    s32 edit;          /* the account's field being typed: 0 none, 1 the name, 2 the password, 3 the password to delete */
-    char user[20], pass[24];
+    s32 edit;          /* the account's field being typed: 0 none, 1 the name, 2 the password, 3 the password to delete; (v57) 4 the
+                          recovery code, 5 the new password that goes with it, 6 the password for a new code */
+    char user[24], pass[24];
     s32 hold, at;
     s32 state;         /* the view's state last frame, and since when */
     s32 fromProfile;   /* (menus v10) the account page was opened from the profile: back there afterwards */
@@ -24,6 +66,13 @@ static struct {
     s32 row;           /* the rankings' chosen row */
     char prof[24];     /* whose competitive profile ("" this player's), the page it came from, its first match shown */
     s32 profFrom, profTop, histSeen;
+    /* (v57) the forgotten password's page (in the account's), the code typed there; the window with the code: since when,
+       what the mouse pressed in it, when it was copied; the keypad's capitals before the code's; the wait: 1 the search
+       begins by itself when it is over */
+    s32 help;
+    char code[16];
+    s32 winAt, winHit, winCopied, wasLower, armed;
+    s32 ring; /* (v57) the alert of a rival is being heard */
 } sRk;
 
 /* What a player typed, as it is: Ps_Copy writes a line of the screens in the chosen language, and a name or a password
@@ -46,6 +95,7 @@ static char *Rk_Error(const char *e) {
     if (Rk_Same(e, "bad name")) return L("Nombre no v\xc3\xa1lido: de 3 a 20 letras o n\xc3\xbameros, sin insultos.", "That name cannot be used: 3 to 20 letters or digits, no insults.");
     if (Rk_Same(e, "bad password")) return L("La contrase\xc3\xb1" "a necesita 8 caracteres como m\xc3\xadnimo, variados y distintos del nombre.", "The password needs at least 8 varied characters, and cannot be the name.");
     if (Rk_Same(e, "wrong login")) return L("Nombre o contrase\xc3\xb1" "a incorrectos.", "Wrong name or password.");
+    if (Rk_Same(e, "wrong code")) return L("Nombre o c\xc3\xb3" "digo incorrectos. Cada c\xc3\xb3" "digo sirve una sola vez.", "Wrong name or code. Each code is good for one use.");
     if (Rk_Same(e, "no session")) return L("Tu sesi\xc3\xb3n ha caducado: entra otra vez.", "Your session has run out: log in again.");
     if (Rk_Same(e, "banned")) return L("Esta cuenta est\xc3\xa1 bloqueada.", "This account is banned.");
     if (Rk_Same(e, "busy")) return L("Demasiados intentos: espera unos minutos.", "Too many tries: wait a few minutes.");
@@ -68,7 +118,8 @@ static void Rk_AccountFromProfile(s32 create) {
     sRk.fromProfile = 1;
     sRk.toRanked = 0;
     sRk.pass[0] = 0;
-    Rk_Copy(sRk.user, Port_NetNameGet(), 16);
+    sRk.help = 0;
+    Rk_Copy(sRk.user, Port_NetNameGet(), 21);
     sRk.cur = create ? 1 : 0; /* (the password next: the name is in) */
     Tb_SetMode(TB_ACCOUNT);
     Tb_Note(create ? L("AHORA ELIGE UNA CONTRASE\xc3\x91" "A Y PULSA \xc2\xab" "CREAR CUENTA NUEVA\xc2\xbb: TU PERFIL QUEDA ENLAZADO", "NOW CHOOSE A PASSWORD AND PRESS \"CREATE A NEW ACCOUNT\": YOUR PROFILE IS LINKED")
@@ -92,11 +143,41 @@ static void Rk_Frame(void) {
         sRk.at = sTb->frames;
         sRk.cur = 0;
         if (sRkV.state == RK_OFFER) {
-            Snd_PlaySe(1, 1);
+            if (Port_Setting("net_menu_sfx", 1) != 0) Port_MenuSfx(11), sRk.ring = 1; /* (v57: a sound of its own, heard from another window) */
+            else Snd_PlaySe(1, 1);
             sCzFoundAt = sTb->frames;
         }
     }
+    if (sRk.ring && (sRkV.state != RK_OFFER || sRkV.accepted)) { /* (v57: answered, or gone: it has done its work) */
+        sRk.ring = 0;
+        Port_MenuSfxStop(11);
+    }
     sCzGuideN = 0;
+    /* (v57) signed up while the wait went on: the search begins by itself (on these three pages; the player left: it does not) */
+    if (sTb->mode == TB_ACCOUNT || (sRkV.state != RK_IDLE && sRkV.state != RK_OFF && sRkV.state != RK_START)) {
+        sRk.armed = 0;
+    } else if (sRk.armed && sRkV.state == RK_IDLE && sRkV.coolMs == 0 && !sRkV.busy) {
+        sRk.armed = 0;
+        if (Port_OnlineBlocked() == NULL && sRkV.code[0] != 0) {
+            Snd_PlaySe(1, 1);
+            Port_RankedDo(RK_DO_QUEUE, 0, NULL, NULL);
+        }
+    }
+}
+/* (v57) ... and from the rankings or a profile the page of the search is back */
+static s32 Rk_ToSearch(void) {
+    if (sRkV.state != RK_SEARCH && sRkV.state != RK_OFFER) return 0;
+    Tb_SetMode(TB_RANKED);
+    return 1;
+}
+
+/* (v57) "0:47" */
+static void Rk_Clock(char *out, s32 s) { sprintf(out, "%d:%02d", (int)(s / 60), (int)(s % 60)); }
+/* a tick, `r` from its middle to its ends */
+static void Rk_Tick(f32 x, f32 y, f32 r, s32 a) {
+    u32 c = Ps_Tint(Ps_Rgba(0x5E, 0xF0, 0xA0, 0xFF));
+    Mx_Line(x - r, y + r * 0.05f, x - r * 0.30f, y + r * 0.72f, r * 0.34f, c, a);
+    Mx_Line(x - r * 0.36f, y + r * 0.72f, x + r, y - r * 0.72f, r * 0.34f, c, a);
 }
 
 /* the search: rings going out from the ball */
@@ -151,6 +232,7 @@ static void Rk_Open(void) {
     Port_RankedView(&sRkV);
     sRk.cur = 0;
     sRk.edit = 0;
+    sRk.armed = 0;
     sRk.fromProfile = 0;
     sRk.errGen = sRkV.errorGen;
     Snd_PlaySe(1, 1);
@@ -195,8 +277,9 @@ static void Rk_Update(s32 live) {
     if (sRkV.state == RK_LOGIN) { /* (no account: its page, and back here once there is one) */
         sRk.cur = 0;
         sRk.pass[0] = 0;
+        sRk.help = 0;
         sRk.toRanked = 1;
-        Rk_Copy(sRk.user, Port_NetNameGet(), 16);
+        Rk_Copy(sRk.user, Port_NetNameGet(), 21);
         Tb_SetMode(TB_ACCOUNT);
         Tb_Note(L("EL CLASIFICATORIO NECESITA UNA CUENTA: ENTRA EN LA TUYA O CREA UNA", "RANKED NEEDS AN ACCOUNT: LOG IN OR CREATE ONE"));
         return;
@@ -215,8 +298,8 @@ static void Rk_Update(s32 live) {
     case RK_PLAY: break;
     default:
         Cz_GuideAdd(CZ_B_DPAD, L("Elegir", "Choose"));
-        Cz_GuideAdd(CZ_B_CROSS, L("Confirmar", "Confirm"));
-        Cz_GuideAdd(CZ_B_TRIANGLE, L("Atr\xc3\xa1s", "Back"));
+        if (!sRk.armed || sRk.cur != 0) Cz_GuideAdd(CZ_B_CROSS, sRk.cur == 0 && sRkV.cooldown > 0 && sRkV.state == RK_IDLE ? L("Apuntarme", "Sign up") : L("Confirmar", "Confirm"));
+        Cz_GuideAdd(CZ_B_TRIANGLE, sRk.armed ? L("Cancelar", "Cancel") : L("Atr\xc3\xa1s", "Back"));
     }
     if (!live) return;
     switch (sRkV.state) {
@@ -267,10 +350,16 @@ static void Rk_Update(s32 live) {
         } else if (sRkV.code[0] == 0) {
             Cz_SeError();
             Tb_Note(L("COMPROBANDO LOS DATOS DEL JUEGO: PRUEBA EN UNOS SEGUNDOS", "CHECKING THE GAME'S DATA: TRY AGAIN IN A MOMENT"));
+        } else if (sRkV.cooldown > 0) { /* (v57) not yet: signed up, once */
+            if (!sRk.armed) Snd_PlaySe(1, 1);
+            sRk.armed = 1;
         } else if (!sRkV.busy) {
             Snd_PlaySe(1, 1);
             Port_RankedDo(RK_DO_QUEUE, 0, NULL, NULL);
         }
+    } else if (back && sRk.armed) { /* (v57: the first press only takes the name off the list) */
+        Snd_PlaySe(1, 2);
+        sRk.armed = 0;
     } else if (back) {
         Snd_PlaySe(1, 2);
         Tb_SetMode(TB_HUB);
@@ -507,6 +596,43 @@ static void Rk_Card(f32 cx, s32 a) {
     }
 }
 
+/* (v57) the wait before the next search, in the panel's place: how long it is and why, what is left, and that the search can begin by itself */
+static void Rk_Wait(f32 x0, f32 w, s32 a) {
+    f32 tw, cx = x0 + w * 0.5f, of = sRkV.coolOf > 0 ? (f32)sRkV.coolOf : 60000.0f;
+    s32 min = (sRkV.coolOf + 59999) / 60000;
+    char line[96], time[16];
+    if (min <= 1) Ps_Copy(line, L("Espera de 1 minuto", "A wait of 1 minute"), 96);
+    else sprintf(line, L("Espera de %d minutos", "A wait of %d minutes"), (int)min);
+    tw = Cz_Text(0, x0, 664.0f, 32.0f, line, w * 0.5f, 0, CZ_GOLD3, CZ_GOLD, Ps_Rgba(0x3A, 0x18, 0x00, 0x80), a);
+    Cz_T(x0 + tw + 24.0f, 665.0f, 19.0f, sRkV.coolWhy == 2 ? L("Por varias partidas abandonadas o con un resultado dudoso.", "For several matches left or with a doubtful result.")
+                                                         : L("Por rechazar un combate o no aceptarlo a tiempo.", "For declining a battle or not accepting it in time."), RK_SOFT, 0, w - tw - 24.0f);
+    Rk_Bar(x0, 706.0f, x0 + w, (f32)sRkV.coolMs / of, a);
+    Rk_Clock(time, sRkV.cooldown);
+    if (sRkV.cooldown < 60) sprintf(line, L("Quedan %d s", "%d s left"), (int)sRkV.cooldown);
+    else sprintf(line, L("Quedan %s", "%s left"), time);
+    Cz_T(cx, 756.0f, 22.0f, line, CZ_TXT, 1, 0.0f);
+    if (sRk.armed) {
+        char *s = L("Apuntado: buscar\xc3\xa1s rival en cuanto termine", "Signed up: the search begins as soon as it is over");
+        f32 sw = Cz_TextW(1, s, 23.0f);
+        if (sw > w - 60.0f) sw = w - 60.0f;
+        Rk_Tick(cx - sw * 0.5f - 12.0f, 820.0f, 12.0f, a);
+        Cz_T(cx + 12.0f, 820.0f, 23.0f, s, CZ_OK, 1, w - 60.0f);
+    } else {
+        char *s = L("Pulsa", "Press"), *t = L("y la b\xc3\xbasqueda empezar\xc3\xa1 sola al terminar", "and the search will begin by itself when it is over");
+        f32 k = 1.0f, sw, bw, all;
+        sCzBtnDry = 1;
+        bw = Cz_Btn(CZ_B_CROSS, 0.0f, 0.0f, 38.0f);
+        sCzBtnDry = 0;
+        sw = Cz_TextW(1, s, 23.0f);
+        all = sw + bw + Cz_TextW(1, t, 23.0f) + 24.0f;
+        if (all > w) k = (w - bw - 24.0f) / (all - bw - 24.0f);
+        cx -= ((sw + Cz_TextW(1, t, 23.0f)) * k + bw + 24.0f) * 0.5f;
+        cx += Cz_T(cx, 820.0f, 23.0f * k, s, CZ_TXT, 0, 0.0f) + 12.0f;
+        cx += Cz_Btn(CZ_B_CROSS, cx, 820.0f, 38.0f) + 12.0f;
+        Cz_T(cx, 820.0f, 23.0f * k, t, CZ_TXT, 0, 0.0f);
+    }
+}
+
 static void Rk_Draw(void) {
     f32 in = Cz_FadeIn(), sl = (1.0f - in) * -60.0f;
     s32 a = (s32)(0x80 * in), k;
@@ -543,11 +669,27 @@ static void Rk_Draw(void) {
             Cz_T(cx, 804.0f, 19.0f, L("No cuenta para nadie. Buscando otro rival.", "It counts for nobody. Searching for another rival."), CZ_TXT, 1, mid - x0 - 100.0f);
         } else {
         Cz_T(cx, 766.0f, 21.0f, line, CZ_TXT, 1, mid - x0 - 100.0f);
-        Cz_T(cx, 804.0f, 18.0f, L("Primero alguien de tu nivel; la b\xc3\xbasqueda se ampl\xc3\xad" "a con el tiempo.", "Someone of your level first; the search widens with time."), RK_SOFT, 1, mid - x0 - 100.0f);
+        /* (v57) who is on cable is given others on cable first (the service's `cable_first`) */
+        Cz_T(cx, 804.0f, sRkV.link != 0 ? 20.0f : 18.0f,
+             sRkV.link == 1 ? L("Primero alguien de tu nivel y con cable; la b\xc3\xbasqueda se ampl\xc3\xad" "a con el tiempo.", "Someone of your level and on cable first; the search widens with time.")
+             : sRkV.link == 2 ? L("Primero alguien de tu nivel; con wifi puede tardar un poco m\xc3\xa1s.", "Someone of your level first; on Wi-Fi it can take a little longer.")
+             : L("Primero alguien de tu nivel; la b\xc3\xbasqueda se ampl\xc3\xad" "a con el tiempo.", "Someone of your level first; the search widens with time."),
+             sRkV.link != 0 ? CZ_GOLD : RK_SOFT, 1, mid - x0 - 100.0f);
         }
-        if (sRkV.queued > 0) {
-            sprintf(line, L("%d buscando ahora", "%d searching now"), (int)sRkV.queued);
-            Cz_T(cx, 844.0f, 18.0f, line, CZ_OK, 1, 0.0f);
+        {   /* how many are searching, and this player's own link */
+            char *mine = L("Tu conexi\xc3\xb3n:", "Your connection:");
+            f32 wn = 0.0f, wa = Cz_TextW(1, mine, 20.0f), x;
+            if (sRkV.queued > 0) {
+                sprintf(line, L("%d buscando ahora", "%d searching now"), (int)sRkV.queued);
+                wn = Cz_TextW(1, line, 20.0f) + 44.0f;
+            }
+            x = cx - (wn + wa + 14.0f + Rk_Link(sRkV.link, 0.0f, 0.0f, 38.0f, 0)) * 0.5f;
+            if (wn > 0.0f) {
+                Cz_T(x, 846.0f, 20.0f, line, CZ_OK, 0, 0.0f);
+                Cz_T(x + wn - 22.0f, 846.0f, 20.0f, "\xc2\xb7", CZ_TXT, 1, 0.0f);
+            }
+            Cz_T(x + wn, 846.0f, 20.0f, mine, CZ_TXT, 0, 0.0f);
+            Rk_Link(sRkV.link, x + wn + wa + 14.0f, 846.0f, 38.0f, a);
         }
         Cz_GuideDraw(L("Buscando un rival de tu nivel.", "Searching for a rival of your level."));
         return;
@@ -561,7 +703,13 @@ static void Rk_Draw(void) {
         Cz_Text(0, cx, 266.0f, 46.0f, offer ? L("\xc2\xa1Rival encontrado!", "Rival found!") : L("Conectando...", "Connecting..."), mid - x0 - 100.0f, 1, CZ_TXT, CZ_GOLD3, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
         Cz_Face(sRkV.rivalIcon, cx, 440.0f, 170.0f, 1, a);
         Cz_Pic(TBO_CZ_AURA, cx - 112.0f, 440.0f - 136.0f, cx + 112.0f, 440.0f + 110.0f, 0.0f, 0.0f, 1.0f, 1.0f, PS_PLAIN, a);
-        Cz_Text(0, cx, 566.0f, 40.0f, sRkV.rival, mid - x0 - 120.0f, 1, CZ_TXT, CZ_GOLD3, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+        {   /* the name in the middle and its link at the right; both further left if the panel ends before */
+            f32 most = mid - x0 - 120.0f, nw = Cz_TextW(0, sRkV.rival, 40.0f), lw = sRkV.rivalLink >= 0 ? Rk_Link(sRkV.rivalLink, 0.0f, 0.0f, 46.0f, 0) + 22.0f : 0.0f, nx = cx;
+            if (nw > most - lw) nw = most - lw;
+            if (nw * 0.5f + lw > most * 0.5f) nx = cx - (nw * 0.5f + lw - most * 0.5f);
+            Cz_Text(0, nx, 566.0f, 40.0f, sRkV.rival, most - lw, 1, CZ_TXT, CZ_GOLD3, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+            if (lw > 0.0f) Rk_Link(sRkV.rivalLink, nx + nw * 0.5f + 22.0f, 567.0f, 46.0f, a);
+        }
         Cz_Flag(sRkV.rivalCountry, cx - 18.0f, 610.0f, 24.0f, a);
         Ps_Copy(line, Rk_Tier(sRkV.rivalTier), 64);
         if (sRkV.rivalMmr > 0) {
@@ -605,6 +753,20 @@ static void Rk_Draw(void) {
         if (on) Cz_CursorAt(x0 + sl, y, bx1 + sl, y + 98.0f);
         Cz_PillPic(on ? TBO_CZ_PILL_SEL : TBO_CZ_PILL, x0 + sl, y, bx1 + sl, y + 98.0f, a);
         Cz_SweepAt(x0 + sl, y, bx1 + sl, y + 98.0f, on);
+        if (k == 0 && sRkV.cooldown > 0 && sRkV.state != RK_OFF && sRkV.state != RK_START) { /* (v57) what is left of the wait */
+            f32 tx = bx1 + sl - (Cz_S2() ? 96.0f : 60.0f), tw; /* (Style 2: clear of the metal end) */
+            char time[16];
+            Rk_Clock(time, sRkV.cooldown);
+            if (sRk.armed) {
+                sprintf(line, L("Empiezas en %s", "Starting in %s"), time);
+                tw = Cz_Text(0, tx, y + 49.0f, 32.0f, line, (bx1 - x0) * 0.40f, 2, CZ_TXT, CZ_GOLD3, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+                Rk_Tick(tx - tw - 28.0f, y + 49.0f, 13.0f, a);
+            } else {
+                tw = Cz_Text(0, tx, y + 49.0f, 36.0f, time, 0.0f, 2, CZ_TXT, CZ_GOLD3, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+            }
+            Cz_Text(0, x0 + sl + 60.0f, y + 49.0f, 36.0f, Rk_Item(k), bx1 - x0 - 190.0f - tw, 0, CZ_TXT, on ? CZ_GOLD3 : CZ_TXT, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+            continue;
+        }
         Cz_Text(0, x0 + sl + 60.0f, y + 49.0f, 36.0f, Rk_Item(k), bx1 - x0 - 100.0f, 0, CZ_TXT, on ? CZ_GOLD3 : CZ_TXT, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
     }
     Cz_Nine(TBO_CZ_PANEL, x0 + sl, 560.0f, mid - 40.0f + sl, 890.0f, 30.0f, PS_PLAIN, a);
@@ -613,26 +775,52 @@ static void Rk_Draw(void) {
         s32 off = sRkV.state == RK_OFF, start = sRkV.state == RK_START;
         Cz_T(x0 + 38.0f, 606.0f, 20.0f, off ? L("Servidor del clasificatorio: sin respuesta", "Ranked service: no answer") : start ? L("Conectando con el servidor...", "Asking the service...") : L("Servidor del clasificatorio: conectado", "Ranked service: connected"),
              off ? RK_RED : start ? CZ_GOLD : CZ_OK, 0, w);
-        Cz_Wrap(x0 + 38.0f, 652.0f, w, 21.0f, 34.0f,
+        if (sRkV.cooldown > 0 && !off && !start) Rk_Wait(x0 + 38.0f + sl, w, a); /* (v57) */
+        else Cz_Wrap(x0 + 38.0f, 652.0f, w, 21.0f, 34.0f,
                 off ? L("Ahora mismo no se puede jugar el clasificatorio ni ver la clasificaci\xc3\xb3n. Las salas privadas y el resto del juego funcionan con normalidad. Se reintenta solo.",
                         "Ranked battles and the rankings cannot be had right now. Private lobbies and the rest of the game work as always. It is tried again by itself.")
                     : L("Uno contra uno, tres luchadores cada uno, al mejor de tres combates: gana quien llegue a dos. La partida entera mueve tu MMR una sola vez: ganar a alguien mejor da m\xc3\xa1s puntos. Sin l\xc3\xadmite de tiempo y sin pausa. Cerrar el juego o salir del combate es una derrota.",
                         "One on one, three fighters each, the best of three fights: the first to win two. The whole match moves your MMR once: beating someone better gives more points. No time limit and no pause. Closing the game or leaving the battle is a defeat."),
                 CZ_TXT, 6);
-        if (sRkV.cooldown > 0 && !off) {
-            sprintf(line, L("Puedes volver a buscar en %d min", "You can search again in %d min"), (int)(sRkV.cooldown / 60 + 1));
-            Cz_T(x0 + 38.0f, 858.0f, 18.0f, line, RK_RED, 0, w);
-        }
     }
     Cz_GuideDraw(sRk.cur == 0 ? L("Combate 3 contra 3 que mueve tu rango.", "A 3 on 3 battle that moves your rank.") : sRk.cur == 1 ? L("Los 100 mejores del mundo y de tu pa\xc3\xads.", "The 100 best of the world and of your country.") : L("Tus n\xc3\xbameros y tus partidas clasificatorias.", "Your numbers and your ranked matches."));
 }
 
 /* ------------------------------------------------------------------------------------------------ the account */
-/* not logged in: 0 name, 1 password, 2 log in, 3 create; logged in: 0 log out, 1 delete */
+/* not logged in: 0 name, 1 password, 2 log in, 3 create, 4 (v57) the forgotten password: 0 name, 1 code, 2 new password,
+   3 change it; logged in: 0 log out, 1 (v57) the recovery code, 2 delete */
+static s32 Rk_AccountRows(void) { return sRkV.state != RK_LOGIN ? 3 : sRk.help ? 4 : 5; }
+static char *Rk_AccountItem(s32 k) {
+    if (sRkV.state != RK_LOGIN) return k == 0 ? L("Cerrar sesi\xc3\xb3n", "Log out") : k == 1 ? L("C\xc3\xb3" "digo de recuperaci\xc3\xb3n", "Recovery code") : L("Borrar cuenta", "Delete account");
+    if (k == 0) return L("Nombre", "Name");
+    if (sRk.help) return k == 1 ? L("C\xc3\xb3" "digo", "Code") : k == 2 ? L("Contrase\xc3\xb1" "a nueva", "New password") : L("Cambiar contrase\xc3\xb1" "a", "Change the password");
+    return k == 1 ? L("Contrase\xc3\xb1" "a", "Password") : k == 2 ? L("Entrar", "Log in") : k == 3 ? L("Crear cuenta nueva", "Create a new account") : L("Olvid\xc3\xa9 mi contrase\xc3\xb1" "a", "I forgot my password");
+}
+static void Rk_Stars(char *out, const char *s, s32 max) {
+    s32 i, len = Ps_Len((char *)s);
+    for (i = 0; i < len && i < max - 1; i++) out[i] = '*';
+    out[i] = 0;
+}
+/* "K7QM2RXT9HVD" as it is read: "K7QM-2RXT-9HVD" */
+static void Rk_CodeShow(char *out, const char *code, const char *between) {
+    s32 i, n = 0, k;
+    for (i = 0; code[i] != 0 && i < 12; i++) {
+        if (i == 4 || i == 8) for (k = 0; between[k] != 0; k++) out[n++] = between[k];
+        out[n++] = code[i];
+    }
+    out[n] = 0;
+}
+static void Rk_Forget(void) { /* (nothing secret stays in the menu's memory) */
+    memset(sRk.pass, 0, sizeof(sRk.pass));
+    memset(sRk.code, 0, sizeof(sRk.code));
+}
+
 static void Rk_EditOpen(s32 what) {
     Snd_PlaySe(1, 1);
     sRk.edit = what;
-    Rk_Copy(sTb->typed, what == 1 ? sRk.user : "", 20);
+    sRk.wasLower = sTb->lower;
+    if (what == 4) sTb->lower = 0; /* (the code's letters are capitals) */
+    Rk_Copy(sTb->typed, what == 1 ? sRk.user : what == 4 ? sRk.code : "", 21);
     sTb->typedLen = Ps_Len(sTb->typed);
     sTb->keyRow = 0;
     sTb->keyCol = 0;
@@ -642,7 +830,7 @@ static void Rk_EditOpen(s32 what) {
 
 static void Rk_EditUpdate(s32 live) {
     Pad *pad = &gPad[0];
-    s32 c, done = 0, max = sRk.edit == 1 ? 20 : 18; /* (PAL port: the name, 20 letters as the service allows) */
+    s32 c, done = 0, max = sRk.edit == 1 ? 20 : sRk.edit == 4 ? 12 : 18; /* (PAL port: the name, 20 letters as the service allows) */
 
     Cz_GuideAdd(CZ_B_CROSS, L("Escribir", "Type"));
     Cz_GuideAdd(CZ_B_SQUARE, L("Borrar", "Delete"));
@@ -657,13 +845,19 @@ static void Rk_EditUpdate(s32 live) {
             done = -1;
         } else if (c == 8) {
             if (sTb->typedLen > 0) sTb->typed[--sTb->typedLen] = 0;
+        } else if (sRk.edit == 4 && !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) { /* (v57: its dashes are drawn, not typed) */
         } else if (c >= 32 && c < 127 && c != '"' && c != '\\' && sTb->typedLen < max) {
+            if (sRk.edit == 4 && c >= 'a' && c <= 'z') c -= 'a' - 'A';
             sTb->typed[sTb->typedLen++] = (char)c;
             sTb->typed[sTb->typedLen] = 0;
         }
     }
     if (!done) {
         c = Tb_PadUpdate(NAME_ROWS, sTbNameKeys[sTb->lower], sTbNameBtn, 4);
+        if (sRk.edit == 4) { /* (v57) */
+            if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+            if (c == -TB_KEY_SPACE || c == -TB_KEY_CASE || (c > 0 && !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')))) c = 0;
+        }
         if ((c > 0 || c == -TB_KEY_SPACE) && sTb->typedLen < max) {
             sTb->typed[sTb->typedLen++] = (char)(c > 0 ? c : ' ');
             sTb->typed[sTb->typedLen] = 0;
@@ -683,21 +877,65 @@ static void Rk_EditUpdate(s32 live) {
         Snd_PlaySe(1, done == 1 ? 1 : 2);
         if (done == 1) {
             if (sRk.edit == 1) {
-                Rk_Copy(sRk.user, sTb->typed, 20);
+                Rk_Copy(sRk.user, sTb->typed, 21);
                 sRk.cur = 1;
             } else if (sRk.edit == 2) {
                 Rk_Copy(sRk.pass, sTb->typed, 24);
                 sRk.cur = 2;
+            } else if (sRk.edit == 4) { /* (v57) */
+                Rk_Copy(sRk.code, sTb->typed, 16);
+                sRk.cur = 2;
+            } else if (sRk.edit == 5) {
+                Rk_Copy(sRk.pass, sTb->typed, 24);
+                sRk.cur = 3;
+            } else if (sRk.edit == 6) {
+                Port_RankedDo(RK_DO_CODE, 0, NULL, sTb->typed);
             } else {
                 Port_RankedDo(RK_DO_DELETE, 0, NULL, sTb->typed);
             }
         }
         memset(sTb->typed, 0, sizeof(sTb->typed));
         sTb->typedLen = 0;
+        sTb->lower = sRk.wasLower;
         sRk.edit = 0;
         sTb->typing = 0;
         Port_TextMode(0);
     }
+}
+
+/* (v57) logged in: back to where the account was asked for */
+static void Rk_AccountDone(void) {
+    Tb_Note(sRk.fromProfile ? L("SESI\xc3\x93N INICIADA: TU PERFIL EST\xc3\x81 ENLAZADO A TU CUENTA", "LOGGED IN: YOUR PROFILE IS LINKED TO YOUR ACCOUNT") : L("SESI\xc3\x93N INICIADA", "LOGGED IN"));
+    Tb_SetMode(sRk.fromProfile ? TB_PROFILE : sRk.toRanked ? TB_RANKED : TB_HUB);
+    sRk.fromProfile = sRk.toRanked = 0;
+}
+
+/* (v57) the window with the recovery code, shown once: nothing closes it in its first second (a press meant for the page before) */
+static void Rk_CodeUpdate(s32 live) {
+    Pad *pad = &gPad[0];
+    s32 why = sRkV.rescueWhy;
+    if (sRk.winAt == 0) {
+        sRk.winAt = sTb->frames > 0 ? sTb->frames : 1;
+        sRk.winHit = sRk.winCopied = 0;
+        Snd_PlaySe(1, 1);
+    }
+    if (!live || sTb->frames - sRk.winAt < 60) {
+        sRk.winHit = 0;
+        return;
+    }
+    if ((pad->gamePressed & PADG_SQUARE) || sRk.winHit == 1) {
+        Snd_PlaySe(1, 1);
+        PortTbo_Copy(sRkV.rescue);
+        sRk.winCopied = sTb->frames;
+    } else if ((pad->gamePressed & PADG_CROSS) || sRk.winHit == 2) {
+        Snd_PlaySe(1, 1);
+        Port_RankedDo(RK_DO_SEEN, 0, NULL, NULL);
+        memset(sRkV.rescue, 0, sizeof(sRkV.rescue));
+        sRk.winAt = 0;
+        sRk.help = 0;
+        if (why == 1 || why == 3) Rk_AccountDone(); /* (it came with the login) */
+    }
+    sRk.winHit = 0;
 }
 
 static void Rk_AccountUpdate(s32 live) {
@@ -707,12 +945,18 @@ static void Rk_AccountUpdate(s32 live) {
 
     Rk_Frame();
     if (was == RK_LOGIN && sRkV.state != RK_LOGIN) { /* logged in */
-        memset(sRk.pass, 0, sizeof(sRk.pass));
-        Tb_Note(sRk.fromProfile ? L("SESI\xc3\x93N INICIADA: TU PERFIL EST\xc3\x81 ENLAZADO A TU CUENTA", "LOGGED IN: YOUR PROFILE IS LINKED TO YOUR ACCOUNT") : L("SESI\xc3\x93N INICIADA", "LOGGED IN"));
-        Tb_SetMode(sRk.fromProfile ? TB_PROFILE : sRk.toRanked ? TB_RANKED : TB_HUB);
-        sRk.fromProfile = sRk.toRanked = 0;
+        Rk_Forget();
+        if (sRkV.rescue[0] == 0) {
+            sRk.help = 0;
+            Rk_AccountDone();
+            return;
+        }
+    }
+    if (sRkV.rescue[0] != 0 && !sRk.edit) {
+        Rk_CodeUpdate(live);
         return;
     }
+    sRk.winAt = 0;
     if (sRk.edit) {
         Rk_EditUpdate(live);
         return;
@@ -721,14 +965,46 @@ static void Rk_AccountUpdate(s32 live) {
     Cz_GuideAdd(CZ_B_CROSS, L("Confirmar", "Confirm"));
     Cz_GuideAdd(CZ_B_TRIANGLE, L("Atr\xc3\xa1s", "Back"));
     if (!live) return;
-    Ps_Move(&sRk.cur, in ? 2 : 4);
+    if (sRkV.asking) { /* (v57: its answer may be the recovery code: the page stays until it has come) */
+        if (back) Tb_Note(L("UN MOMENTO: PREGUNTANDO AL SERVIDOR", "ONE MOMENT: ASKING THE SERVICE"));
+        return;
+    }
+    Ps_Move(&sRk.cur, Rk_AccountRows());
+    if (sRk.cur >= Rk_AccountRows()) sRk.cur = 0;
     if (ok && in) {
         if (sRk.cur == 0) {
             Snd_PlaySe(1, 1);
             Port_RankedDo(RK_DO_LOGOUT, 0, NULL, NULL);
         } else {
-            Rk_EditOpen(3);
+            Rk_EditOpen(sRk.cur == 1 ? 6 : 3);
         }
+    } else if (ok && sRk.help) { /* (v57) */
+        if (sRk.cur < 3) {
+            Rk_EditOpen(sRk.cur == 0 ? 1 : sRk.cur == 1 ? 4 : 5);
+        } else if (sRkV.busy) {
+        } else if (Ps_Len(sRk.user) < 3) {
+            Cz_SeError();
+            Tb_Note(Rk_Error("bad name"));
+        } else if (Ps_Len(sRk.code) != 12) {
+            Cz_SeError();
+            Tb_Note(L("EL C\xc3\x93" "DIGO TIENE 12 LETRAS Y N\xc3\x9aMEROS", "THE CODE HAS 12 LETTERS AND DIGITS"));
+        } else if (Ps_Len(sRk.pass) < 8) {
+            Cz_SeError();
+            Tb_Note(Rk_Error("bad password"));
+        } else {
+            Snd_PlaySe(1, 1);
+            Port_RankedRescue(sRk.user, sRk.code, sRk.pass); /* (kept until it is right: a letter may be wrong) */
+        }
+    } else if (ok && sRk.cur == 4) { /* (v57) */
+        Snd_PlaySe(1, 1);
+        Rk_Forget();
+        sRk.help = 1;
+        sRk.cur = sRk.user[0] != 0 ? 1 : 0;
+    } else if (back && !in && sRk.help) {
+        Snd_PlaySe(1, 2);
+        Rk_Forget();
+        sRk.help = 0;
+        sRk.cur = 4;
     } else if (ok) {
         if (sRk.cur < 2) {
             Rk_EditOpen(sRk.cur + 1);
@@ -746,51 +1022,110 @@ static void Rk_AccountUpdate(s32 live) {
         }
     } else if (back) {
         Snd_PlaySe(1, 2);
-        memset(sRk.pass, 0, sizeof(sRk.pass));
+        Rk_Forget();
+        sRk.help = 0;
         sRk.cur = 0;
         Tb_SetMode(sRk.fromProfile ? TB_PROFILE : sRk.toRanked && in ? TB_RANKED : TB_HUB);
         sRk.fromProfile = sRk.toRanked = 0;
     }
 }
 
+/* (v57) the recovery code, over the page: what it is for, that it is shown this once; copied with one press */
+static void Rk_CodeDraw(void) {
+    f32 cx = sCzW * 0.5f, x0 = cx - 535.0f, x1 = cx + 535.0f, w[2], b[2], x;
+    s32 k, n, why = sRkV.rescueWhy, copied = sRk.winCopied > 0 && sTb->frames - sRk.winCopied < 150, a = sTb->frames - sRk.winAt < 12 && Ps_FxLevel() != 2 ? (sTb->frames - sRk.winAt) * 0x80 / 12 : 0x80;
+    char code[32], plain[16];
+    char *label[2];
+    if (a < 0) a = 0;
+    Cz_Rect(-400.0f, 0.0f, sCzW + 400.0f, 1080.0f, Ps_Rgba(5, 2, 18, 0x68 * a / 0x80), Ps_Rgba(5, 2, 18, 0x68 * a / 0x80));
+    Cz_Rect(x0 + 14.0f, 209.0f, x1 - 14.0f, 831.0f, Ps_Rgba(0x10, 0x1C, 0x34, 0x70 * a / 0x80), Ps_Rgba(0x0A, 0x12, 0x26, 0x70 * a / 0x80));
+    Cz_Nine(TBO_CZ_PANEL, x0, 195.0f, x1, 845.0f, 30.0f, PS_PLAIN, a);
+    Cz_Text(0, cx, 262.0f, 48.0f, why == 1 ? L("\xc2\xa1" "Cuenta creada!", "Account created!") : why == 3 ? L("\xc2\xa1" "Contrase\xc3\xb1" "a cambiada!", "Password changed!") : L("C\xc3\xb3" "digo de recuperaci\xc3\xb3n", "Recovery code"), 960.0f, 1, CZ_GOLD3, CZ_GOLD, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+    Cz_Text(1, cx, 326.0f, 25.0f, why == 1 || why == 4 ? L("Este es tu c\xc3\xb3" "digo de recuperaci\xc3\xb3n", "This is your recovery code") : L("Este es tu c\xc3\xb3" "digo nuevo: el anterior ya no sirve", "This is your new code: the one before is no longer good"), 960.0f, 1, CZ_TXT, CZ_TXT, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+    Cz_Nine(TBO_CZ_BOX, cx - 431.0f, 375.0f, cx + 431.0f, 509.0f, 18.0f, Ps_Tint(Ps_Rgba(0xFF, 0xD7, 0x7A, 0xFF)), a);
+    Cz_Nine(TBO_CZ_BOX, cx - 428.0f, 378.0f, cx + 428.0f, 506.0f, 16.0f, Ps_Tint(Ps_Rgba(0x08, 0x12, 0x22, 0xFF)), a);
+    for (k = 0, n = 0; sRkV.rescue[k] != 0 && n < 12; k++) {
+        if (sRkV.rescue[k] != '-') plain[n++] = sRkV.rescue[k];
+    }
+    plain[n] = 0;
+    Rk_CodeShow(code, plain, " - ");
+    Cz_Text(0, cx, 442.0f, 80.0f, code, 800.0f, 1, CZ_GOLD3, CZ_GOLD, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+    memset(plain, 0, sizeof(plain));
+    memset(code, 0, sizeof(code));
+    Cz_Text(1, cx, 560.0f, 25.0f, L("Si olvidas tu contrase\xc3\xb1" "a, con \xc3\xa9l podr\xc3\xa1s poner una nueva.", "If you forget your password, it lets you set a new one."), 980.0f, 1, CZ_TXT, CZ_TXT, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+    Cz_Text(1, cx, 602.0f, 25.0f, L("C\xc3\xb3pialo o hazle una foto: solo se muestra esta vez.", "Copy it or take a photo of it: it is shown only this once."), 980.0f, 1, CZ_GOLD, CZ_GOLD, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+    Cz_Text(1, cx, 652.0f, 21.0f, L("No se lo des a nadie.", "Give it to nobody."), 980.0f, 1, RK_SOFT, RK_SOFT, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+    /* the two buttons, centred together */
+    label[0] = copied ? L("Copiado", "Copied") : L("Copiar c\xc3\xb3" "digo", "Copy the code");
+    label[1] = L("Ya lo guard\xc3\xa9", "I have kept it");
+    sCzBtnDry = 1;
+    b[0] = Cz_Btn(CZ_B_SQUARE, 0.0f, 0.0f, 48.0f);
+    b[1] = Cz_Btn(CZ_B_CROSS, 0.0f, 0.0f, 48.0f);
+    sCzBtnDry = 0;
+    w[0] = Cz_TextW(0, L("Copiar c\xc3\xb3" "digo", "Copy the code"), 32.0f);
+    w[1] = Cz_TextW(0, label[1], 32.0f);
+    x = cx - (b[0] + w[0] + b[1] + w[1] + 32.0f + 88.0f) * 0.5f;
+    for (k = 0; k < 2; k++) {
+        Mx_Hot(x - 20.0f, 725.0f, x + b[k] + 16.0f + w[k] + 20.0f, 795.0f, &sRk.winHit, k + 1, NULL, 0, 0);
+        if (sTb->frames - sRk.winAt >= 60 || k == 0) Cz_Btn(k == 0 ? CZ_B_SQUARE : CZ_B_CROSS, x, 760.0f, 48.0f);
+        Cz_Text(0, x + b[k] + 16.0f, 760.0f, 32.0f, label[k], 0.0f, 0, copied && k == 0 ? CZ_OK : CZ_TXT, copied && k == 0 ? CZ_OK : CZ_TXT, Ps_Rgba(0x10, 0x08, 0x28, 0x80), sTb->frames - sRk.winAt >= 60 ? a : a / 3);
+        x += b[k] + 16.0f + w[k] + 88.0f;
+    }
+}
+
 static void Rk_AccountDraw(void) {
     f32 fade = Cz_FadeIn(), sl = (1.0f - fade) * -60.0f, x0 = sCzNarrow ? 48.0f : 88.0f, x1 = x0 + (sCzNarrow ? 640.0f : 760.0f);
-    s32 a = (s32)(0x80 * fade), k, in = sRkV.state != RK_LOGIN, n = in ? 2 : 4;
+    s32 a = (s32)(0x80 * fade), k, in = sRkV.state != RK_LOGIN, n = Rk_AccountRows(), window = sRkV.rescue[0] != 0 && !sRk.edit;
     char stars[40];
 
     Cz_Top(L("Cuenta", "Account"), L("B A T A L L A   O N L I N E   \xe2\x80\xba   C U E N T A", "O N L I N E   B A T T L E   \xe2\x80\xba   A C C O U N T"));
     for (k = 0; k < n; k++) {
         f32 y = 196.0f + (f32)k * 104.0f;
-        s32 on = sRk.cur == k, red = in && k == 1;
-        char *name = in ? (k == 0 ? L("Cerrar sesi\xc3\xb3n", "Log out") : L("Borrar cuenta", "Delete account"))
-                        : (k == 0 ? L("Nombre", "Name") : k == 1 ? L("Contrase\xc3\xb1" "a", "Password") : k == 2 ? L("Entrar", "Log in") : L("Crear cuenta nueva", "Create a new account"));
+        s32 on = sRk.cur == k, red = in && k == 2;
+        char *name = Rk_AccountItem(k);
         char *val = "";
-        Mx_Hot(x0, y, x1, y + 88.0f, &sRk.cur, k, NULL, 0, 0);
+        if (!window) Mx_Hot(x0, y, x1, y + 88.0f, &sRk.cur, k, NULL, 0, 0);
         if (on) Cz_CursorAt(x0 + sl, y, x1 + sl, y + 88.0f);
         Cz_PillPic(on ? TBO_CZ_PILL_SEL : red ? TBO_CZ_PILL_RED : TBO_CZ_PILL, x0 + sl, y, x1 + sl, y + 88.0f, a);
         Cz_SweepAt(x0 + sl, y, x1 + sl, y + 88.0f, on);
         Cz_Text(0, x0 + sl + 44.0f, y + 44.0f, 28.0f, name, (x1 - x0) * 0.55f, 0, CZ_TXT, CZ_TXT, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
         if (!in && k == 0) val = sRk.user;
-        if (!in && k == 1) {
-            s32 i, len = Ps_Len(sRk.pass);
-            for (i = 0; i < len && i < 30; i++) stars[i] = '*';
-            stars[i] = 0;
+        if (!in && k == (sRk.help ? 2 : 1)) {
+            Rk_Stars(stars, sRk.pass, 30);
+            val = stars;
+        }
+        if (!in && sRk.help && k == 1) { /* (v57) */
+            Rk_CodeShow(stars, sRk.code, "-");
             val = stars;
         }
         if (in && k == 0) val = sRkV.name;
-        Cz_Text(1, x1 + sl - 40.0f, y + 44.0f, 22.0f, val, (x1 - x0) * 0.4f, 2, on && Cz_S2() ? CZ_TXT : CZ_GOLD, on && Cz_S2() ? CZ_TXT : CZ_GOLD, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
+        if (in && k == 1 && sRkV.hasRescue >= 0) val = sRkV.hasRescue ? L("Creado", "Made") : L("Sin crear", "Not made yet");
+        Cz_Text(1, x1 + sl - (Cz_S2() ? 78.0f : 40.0f), y + 44.0f, 22.0f, val, (x1 - x0) * 0.4f, 2, on && Cz_S2() ? CZ_TXT : CZ_GOLD, on && Cz_S2() ? CZ_TXT : CZ_GOLD, Ps_Rgba(0x10, 0x08, 0x28, 0x80), a);
     }
     {
         f32 px0 = x1 + 40.0f, px1 = CR(sCzNarrow ? 48.0f : 88.0f);
         Cz_Nine(TBO_CZ_PANEL, px0, 196.0f, px1, 880.0f, 30.0f, PS_PLAIN, a);
-        Cz_Text(0, px0 + 40.0f, 250.0f, 32.0f, in ? L("Tu cuenta", "Your account") : L("Cuenta", "Account"), px1 - px0 - 80.0f, 0, CZ_GOLD3, CZ_GOLD, Ps_Rgba(0x3A, 0x18, 0x00, 0x80), a);
-        Cz_Wrap(px0 + 40.0f, 310.0f, px1 - px0 - 80.0f, 19.0f, 32.0f,
+        f32 ty = 310.0f;
+        Cz_Text(0, px0 + 40.0f, 250.0f, 32.0f, in ? L("Tu cuenta", "Your account") : sRk.help ? L("Olvid\xc3\xa9 mi contrase\xc3\xb1" "a", "I forgot my password") : L("Cuenta", "Account"), px1 - px0 - 80.0f, 0, CZ_GOLD3, CZ_GOLD, Ps_Rgba(0x3A, 0x18, 0x00, 0x80), a);
+        if (in) { /* (v57) */
+            if (sRkV.hasRescue == 0) ty += 32.0f * (f32)Cz_Wrap(px0 + 40.0f, ty, px1 - px0 - 80.0f, 19.0f, 32.0f, L("A\xc3\xban no tienes c\xc3\xb3" "digo de recuperaci\xc3\xb3n: cr\xc3\xa9" "alo ahora y gu\xc3\xa1rdalo.", "You have no recovery code yet: make it now and keep it."), CZ_GOLD, 3);
+            ty += 32.0f * (f32)Cz_Wrap(px0 + 40.0f, ty, px1 - px0 - 80.0f, 19.0f, 32.0f,
+                                       L("El c\xc3\xb3" "digo de recuperaci\xc3\xb3n sirve para poner una contrase\xc3\xb1" "a nueva si olvidas la tuya. Te pediremos la contrase\xc3\xb1" "a de ahora. Si ya ten\xc3\xad" "as uno, el nuevo lo reemplaza.",
+                                         "The recovery code lets you set a new password if you forget yours. Your password of now is asked for. If you had one, the new one replaces it."), CZ_TXT, 8) + 24.0f;
+        }
+        if (!in && sRk.help) { /* (v57) */
+            ty += 32.0f * (f32)Cz_Wrap(px0 + 40.0f, ty, px1 - px0 - 80.0f, 19.0f, 32.0f,
+                                       L("Escribe tu nombre, el c\xc3\xb3" "digo de recuperaci\xc3\xb3n que guardaste y la contrase\xc3\xb1" "a que quieras tener ahora. Se cerrar\xc3\xa1 la sesi\xc3\xb3n en tus otros PC y te daremos un c\xc3\xb3" "digo nuevo: cada uno sirve una sola vez.",
+                                         "Type your name, the recovery code you kept and the password you want from now on. Your other PCs are logged out and you get a new code: each one is good for one use."), CZ_TXT, 9) + 24.0f;
+            Cz_Wrap(px0 + 40.0f, ty, px1 - px0 - 80.0f, 19.0f, 32.0f, L("\xc2\xbfNo tienes c\xc3\xb3" "digo? Pide una contrase\xc3\xb1" "a nueva al administrador.", "No code? Ask the administrator for a new password."), RK_SOFT, 4);
+        } else
+        Cz_Wrap(px0 + 40.0f, ty, px1 - px0 - 80.0f, 19.0f, 32.0f,
                 in ? L("Borrar la cuenta elimina del servidor tu nombre, contrase\xc3\xb1" "a, pa\xc3\xads, icono, puntos, amigos y mensajes. No se puede deshacer. Te pedir\xc3\xa1 la contrase\xc3\xb1" "a. Para las salas privadas no hace falta cuenta.",
                        "Deleting the account removes your name, password, country, icon, points, friends and messages from the service. It cannot be undone. Your password is asked for. Private lobbies need no account.")
                    : L("Hace falta para el clasificatorio, los amigos, el chat y llevar tu perfil a otro PC. La contrase\xc3\xb1" "a tiene 8 caracteres o m\xc3\xa1s y no se guarda en este PC ni en el servidor (solo un resumen que no se puede leer). No uses una que tengas en otro sitio. "
-                       "No hay correo: si la olvidas, tendr\xc3\xa1s que pedirle una nueva al administrador.",
+                       "Al crear la cuenta te damos un c\xc3\xb3" "digo de recuperaci\xc3\xb3n: gu\xc3\xa1rdalo, con \xc3\xa9l podr\xc3\xa1s poner otra contrase\xc3\xb1" "a si la olvidas.",
                        "Ranked battles, friends, the chat and your profile on another PC need it. The password has 8 characters or more and is kept neither on this PC nor on the service (only a digest nobody can read). Do not use one you have elsewhere. "
-                       "There is no e-mail: if you forget it, the administrator has to give you a new one."),
+                       "With the account you get a recovery code: keep it, it lets you set another password if you forget this one."),
                 CZ_TXT, 16);
         if (sRkV.busy) Rk_Rings((px0 + px1) * 0.5f, 780.0f, 60.0f, a);
     }
@@ -800,15 +1135,19 @@ static void Rk_AccountDraw(void) {
         char line[48];
         Cz_Rect(-400.0f, 0.0f, sCzW + 400.0f, 1080.0f, Ps_Rgba(5, 2, 18, 0x68), Ps_Rgba(5, 2, 18, 0x68));
         Ps_Panel(TBO_KIT_WINDOW, 64.0f, 62.0f, 448.0f, 340.0f, 0x80);
-        Cz_Text(0, cx, 190.0f, 30.0f, sRk.edit == 1 ? L("Tu nombre de jugador", "Your player name") : sRk.edit == 2 ? L("Tu contrase\xc3\xb1" "a", "Your password") : L("Contrase\xc3\xb1" "a, para borrar la cuenta", "Password, to delete the account"),
+        Cz_Text(0, cx, 190.0f, 30.0f, sRk.edit == 1 ? L("Tu nombre de jugador", "Your player name") : sRk.edit == 4 ? L("Tu c\xc3\xb3" "digo de recuperaci\xc3\xb3n", "Your recovery code")
+                : sRk.edit == 5 ? L("Tu contrase\xc3\xb1" "a nueva", "Your new password") : sRk.edit == 6 ? L("Tu contrase\xc3\xb1" "a de ahora", "Your password of now") : sRk.edit == 2 ? L("Tu contrase\xc3\xb1" "a", "Your password") : L("Contrase\xc3\xb1" "a, para borrar la cuenta", "Password, to delete the account"),
                 800.0f, 1, sRk.edit == 3 ? RK_RED : CZ_GOLD3, sRk.edit == 3 ? RK_RED : CZ_GOLD, Ps_Rgba(0x10, 0x08, 0x28, 0x80), 0x80);
         for (i = 0; i < len && i < 40; i++) line[i] = sRk.edit == 1 ? sTb->typed[i] : '*';
         line[i] = 0;
+        if (sRk.edit == 4) Rk_CodeShow(line, sTb->typed, "-"); /* (v57) */
         Ps_Cat(line, (sTb->frames / 16) & 1 ? "_" : " ", 48);
         Cz_Text(0, cx, 260.0f, 34.0f, line, 800.0f, 1, CZ_TXT, CZ_TXT, Ps_Rgba(0x10, 0x08, 0x28, 0x80), 0x80);
         Tb_Keypad(94.0f, 134.0f, NAME_ROWS, sTbNameKeys[sTb->lower], sTbNameBtn, 4, 34.0f);
     }
-    Cz_GuideDraw(sRk.edit ? L("Escribe con el teclado o con el mando.", "Type with the keyboard or the controller.") : in ? L("Tu cuenta.", "Your account.") : L("Entra en tu cuenta o crea una nueva.", "Log in, or create an account."));
+    Cz_GuideDraw(sRk.edit == 4 ? L("Escribe tu c\xc3\xb3" "digo, o p\xc3\xa9galo con Ctrl+V.", "Type your code, or paste it with Ctrl+V.") : sRk.edit ? L("Escribe con el teclado o con el mando.", "Type with the keyboard or the controller.")
+                 : !in && sRk.help ? L("Pon una contrase\xc3\xb1" "a nueva con tu c\xc3\xb3" "digo de recuperaci\xc3\xb3n.", "Set a new password with your recovery code.") : in ? L("Tu cuenta.", "Your account.") : L("Entra en tu cuenta o crea una nueva.", "Log in, or create an account."));
+    if (window) Rk_CodeDraw();
 }
 
 /* ------------------------------------------------------------------------------------------------ the rankings */
@@ -820,6 +1159,7 @@ static void Rk_RankingUpdate(s32 live) {
     s32 n, was = sRk.row;
 
     Rk_Frame();
+    if (Rk_ToSearch()) return;
     Cz_GuideAdd(CZ_B_DPAD, L("Mover", "Move"));
     Cz_GuideAdd(CZ_B_CROSS, L("Ver perfil", "See profile"));
     Cz_GuideAdd(CZ_B_SQUARE, sRk.country ? L("Mundial", "World") : L("Tu pa\xc3\xads", "Your country"));
@@ -943,6 +1283,7 @@ static void Rk_ProfileUpdate(s32 live) {
     s32 most, was = sRk.profTop;
 
     Rk_Frame();
+    if (Rk_ToSearch()) return;
     Port_RankedHist(&sRkH);
     Cz_GuideAdd(CZ_B_DPAD, L("Historial", "History"));
     if (sRk.prof[0] == 0) Cz_GuideAdd(CZ_B_SQUARE, L("Cuenta", "Account"));
@@ -962,6 +1303,7 @@ static void Rk_ProfileUpdate(s32 live) {
     if (sRk.prof[0] == 0 && (pad->gamePressed & PADG_SQUARE)) {
         Snd_PlaySe(1, 1);
         sRk.cur = 0;
+        sRk.help = 0;
         sRk.toRanked = 1;
         Tb_SetMode(TB_ACCOUNT);
     } else if (pad->gamePressed & (PADG_TRIANGLE | PADG_CIRCLE)) {
@@ -1096,13 +1438,32 @@ static void Rk_ProfileDraw(void) {
 
 /* what the screen reader says of these pages */
 static char *Rk_Focus(void) {
-    static char out[96];
+    static char out[160];
     PortRankedRow r;
     out[0] = 0;
-    if (sTb->mode == TB_RANKED) {
+    if (sTb->mode == TB_ACCOUNT) { /* (v57: the account's page too; the code letter by letter, a password never) */
+        if (sRkV.rescue[0] != 0 && !sRk.edit) {
+            char part[64];
+            Tb_Spell(part, sRkV.rescue, 64);
+            Ps_Copy(out, L("Este es tu c\xc3\xb3" "digo de recuperaci\xc3\xb3n", "This is your recovery code"), 160);
+            Ps_Cat(out, ": ", 160);
+            Ps_Cat(out, part, 160);
+            memset(part, 0, sizeof(part));
+        } else if (sRk.edit) {
+            Tb_KeyFocus(out, NAME_ROWS, sTbNameKeys[sTb->lower], sTbNameBtn, 4);
+        } else {
+            Ps_Copy(out, Rk_AccountItem(sRk.cur), 160);
+            if (sRk.cur == 0) {
+                Ps_Cat(out, ": ", 160);
+                Ps_Cat(out, sRkV.state != RK_LOGIN ? sRkV.name : sRk.user, 160);
+            }
+        }
+    } else if (sTb->mode == TB_RANKED) {
         switch (sRkV.state) {
         case RK_SEARCH: Ps_Copy(out, L("Buscando rival...", "Searching for a rival..."), 96); break;
-        case RK_OFFER: Ps_Copy(out, L("\xc2\xa1Rival encontrado!", "Rival found!"), 96); Ps_Cat(out, " ", 96); Ps_Cat(out, sRkV.rival, 96); break;
+        case RK_OFFER: Ps_Copy(out, L("\xc2\xa1Rival encontrado!", "Rival found!"), 96); Ps_Cat(out, " ", 96); Ps_Cat(out, sRkV.rival, 96);
+            if (sRkV.rivalLink > 0) { Ps_Cat(out, ", ", 96); Ps_Cat(out, Rk_LinkWord(sRkV.rivalLink), 96); }
+            break;
         case RK_CONNECT:
         case RK_PLAY: Ps_Copy(out, L("Conectando...", "Connecting..."), 96); break;
         case RK_RESULT:
@@ -1112,7 +1473,15 @@ static char *Rk_Focus(void) {
                 Ps_Copy(out, L("Esperando el resultado...", "Waiting for the result..."), 96);
             }
             break;
-        default: Ps_Copy(out, Rk_Item(sRk.cur), 96); break;
+        default:
+            Ps_Copy(out, Rk_Item(sRk.cur), 96);
+            if (sRk.cur == 0 && sRkV.cooldown > 0) { /* (v57: once, not every second) */
+                Ps_Cat(out, ". ", 160);
+                if (sRk.armed) Ps_Cat(out, L("Apuntado: buscar\xc3\xa1s rival en cuanto termine", "Signed up: the search begins as soon as it is over"), 160);
+                else if (sRkV.coolOf <= 60000) Ps_Cat(out, L("Espera de 1 minuto", "A wait of 1 minute"), 160);
+                else Ps_Cat(out, L("Por varias partidas abandonadas o con un resultado dudoso.", "For several matches left or with a doubtful result."), 160);
+            }
+            break;
         }
     } else if (sTb->mode == TB_RANKING) {
         if (Rk_TopReady() && Port_RankedRow(sRk.row, &r)) sprintf(out, "%d, %s, %d MMR", (int)(sRk.row + 1), r.name, (int)r.mmr);
@@ -1122,4 +1491,4 @@ static char *Rk_Focus(void) {
     return out;
 }
 
-static s32 Rk_Mode(s32 m) { return m == TB_RANKED || m == TB_RANKING || m == TB_RKPROFILE || m == TB_ACCOUNT || m == TB_FRIENDS || m == TB_CHAT || m == TB_PROFILE || m == TB_NAME; } /* (the cosmic look in every style) */
+static s32 Rk_Mode(s32 m) { return m == TB_RANKED || m == TB_RANKING || m == TB_RKPROFILE || m == TB_ACCOUNT || m == TB_FRIENDS || m == TB_CHAT || m == TB_PROFILE || m == TB_NAME || m == TB_ROOMS; } /* (the cosmic look in every style) */

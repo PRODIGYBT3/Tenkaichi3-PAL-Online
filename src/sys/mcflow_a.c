@@ -59,6 +59,9 @@ extern s32 McCard_IsFatalError(s32 code);
 extern s32 McCard_FindSystemSave(s32 port);
 extern s32 McCard_FindSave(s32 port, McFlowReq *req);
 extern s32 McCard_Checksum(void *buf, s32 size, s32 write);
+#ifdef PORT
+extern void Save_PortOptions(McFlowSave *save);
+#endif
 extern s32 McCard_CalcNeed(s32 port, McFlowReq *req, s32 kind);
 
 extern void *Sprite_Unpack(void *src, void *dst, s32 *rawSize);
@@ -975,6 +978,9 @@ void McFlow_UpdateLoad(void) {
                 break;
             }
             *gSaveData = gMcFlow->saveBuf;
+#ifdef PORT
+            Save_PortOptions(gSaveData); /* (save.c) */
+#endif
             SndOpt_Apply();
             Progress_ClearSession();
             MCF_GO(0x14);
@@ -1286,6 +1292,9 @@ void McFlow_UpdateBootLoad(void) {
                 break;
             }
             *gSaveData = gMcFlow->saveBuf;
+#ifdef PORT
+            Save_PortOptions(gSaveData); /* (save.c) */
+#endif
             SndOpt_Apply();
             MCF_GO(0x14);
         }

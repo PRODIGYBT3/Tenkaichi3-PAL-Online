@@ -54,6 +54,20 @@ void Save_UnlockAll(SaveData *opt) {
     }
 }
 
+#ifdef PORT
+/* (v57, asked for by the user) Camera type C and no screen shake for everybody: a new save has them, and a save from before gets them when it
+   is loaded, until it is written again with the mark. From then on they are what the player chose. Not in an online match nor in a replay:
+   those start from the game's own new save, the same on every copy (Port_OwnDefaults, port/src/gs/net.c). */
+extern int Port_OwnDefaults(void);
+void Save_PortOptions(SaveData *opt) {
+    if (opt->portMark != SAVE_PORT_MARK && Port_OwnDefaults()) {
+        opt->unk1694 = 2;
+        opt->unk1698 = 1;
+        opt->portMark = SAVE_PORT_MARK;
+    }
+}
+#endif
+
 /* Clears the block and writes a new save: starting characters/stages/items, default key assignment, volumes and flags. */
 void Save_SetDefaults(SaveData *opt) {
     s32 i;
@@ -158,6 +172,9 @@ void Save_SetDefaults(SaveData *opt) {
     opt->unk1694 = 0;
     opt->bgmVolume = SAVE_VOLUME_DEFAULT;
     opt->seVolume = SAVE_VOLUME_DEFAULT;
+#ifdef PORT
+    Save_PortOptions(opt);
+#endif
 }
 
 /* Empty; called with the block right after the defaults are written. */

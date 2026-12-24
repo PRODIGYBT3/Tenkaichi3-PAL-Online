@@ -451,3 +451,14 @@ No room with that code (codes last ten minutes).	No hay ninguna sala con ese có
 Too many wrong codes from this address, or too many joining that lobby at once; try again soon.	Demasiados códigos equivocados, o demasiada gente entrando a la vez: prueba en un momento.
 The lobby's room code has run out (the matchmaking service no longer knows it). Members by address can still come.	El código de la sala caducó. Todavía se puede entrar por dirección.
 The matchmaking could not be started.	No se pudo iniciar la conexión con el servidor de salas.
+Find Lobbies	Buscar salas
+See	Ver
+Open	Abrir
+Public Lobby	Sala pública
+Private Lobby	Sala privada
+Public Tournament	Torneo público
+Private Tournament	Torneo privado
+ANYONE COMES IN	ENTRA CUALQUIERA
+ONLY WITH THE CODE	SOLO CON CÓDIGO
+See the lobbies that are open and enter the one you like.	Mira las salas que hay abiertas y entra en la que quieras.
+It is shown on Find Lobbies and anyone can come in. Set the rules on its page!	Saldrá en «Buscar salas» y podrá entrar cualquiera. ¡Las reglas se ponen en su página!

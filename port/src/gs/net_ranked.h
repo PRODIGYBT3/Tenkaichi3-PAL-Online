@@ -26,6 +26,9 @@
 #define RK_DO_OK 10       /* the result has been read */
 #define RK_DO_REFRESH 11
 #define RK_DO_HISTORY 12   /* s: whose ("" this player's own): Port_RankedHist */
+#define RK_DO_RESCUE 13    /* (v57) a new password with the recovery code: Port_RankedRescue */
+#define RK_DO_CODE 14      /* (v57) -, password: a new recovery code */
+#define RK_DO_SEEN 15      /* (v57) the recovery code has been read: it is forgotten here */
 
 #define RK_ROWS 100
 typedef struct PortRankedView {
@@ -33,7 +36,7 @@ typedef struct PortRankedView {
     char name[24];
     int mmr, tier, place, placeCountry, games, wins, streak, best, placement, placements, cooldown;
     int waited, queued;                     /* searching */
-    char rival[20];
+    char rival[24];
     int rivalIcon, rivalCountry, rivalTier, accepted, rivalAccepted, left;
     int resDone, resWon, resDelta;          /* the result: 0 not yet; 1 won, 0 lost, -1 no result */
     char resWhy[32];
@@ -54,6 +57,16 @@ typedef struct PortRankedView {
        could not reach each other), "rival", "" none; with whom, and the ping (0 not known) */
     char off[8], offRival[24];
     int offPing;
+    /* (v57) the wait before searching again (`cooldown`, in seconds, goes down by itself): the same in ms, what it lasts in
+       all, and why: 1 an offer turned down or not answered, 2 doubtful matches */
+    int coolMs, coolOf, coolWhy;
+    /* (v57) the recovery code to show now ("" none) and why it came: 1 the account is new, 2 it was asked for (4:
+       the account had none), 3 the one before was used; whether the account has one (-1 not known); 1 while the service is asked about the account */
+    char rescue[20];
+    int rescueWhy, hasRescue, asking;
+    /* (v57) how this computer reaches the internet and how the rival's does: 0 not known, 1 cable, 2 Wi-Fi; the rival's -1:
+       the service does not say */
+    int link, rivalLink;
 } PortRankedView;
 typedef struct PortRankedRow {
     char name[24];
@@ -79,6 +92,8 @@ int Port_RankedRow(int i, PortRankedRow *out);
 void Port_RankedHist(PortRankedHist *out);
 int Port_RankedFight(int i, PortRankedFight *out);
 int Port_RankedDo(int what, int a, const char *s, const char *t);
+int Port_RankedRescue(const char *name, const char *code, const char *pass); /* (v57) */
+int Port_RankedAlert(void);   /* (v57) for the window (gs_draw.c): 1 once for each rival found */
 int Port_RankedLogged(void);  /* (menus v10) a ranked session on this PC: the profile's name is its account's */
 
 /* for net.c */

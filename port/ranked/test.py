@@ -224,6 +224,27 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.c.one("SELECT COUNT(*) n FROM flags WHERE player = ? AND why = 'desync'", a)["n"], 4)
         self.assertEqual(self.row(a)["cooldown"], 0)
 
+    def test_wait_says_why(self):
+        a, b = self.new(2)
+        self.assertEqual([self.c.me(a)[k] for k in ("cooldown", "cooldownOf", "cooldownWhy")], [0, 0, ""])
+        self.c.accept(a, self.pair(a, b), False)
+        self.t += 13
+        self.assertEqual([self.c.me(a)[k] for k in ("cooldown", "cooldownOf", "cooldownWhy")], [47, 60, "declined"])
+        self.t += 47
+        self.assertEqual([self.c.me(a)[k] for k in ("cooldown", "cooldownOf", "cooldownWhy")], [0, 0, ""])
+        self.enter(a)  # (at zero, not a second later: the game asks right then)
+        self.c.queue.clear()
+        for _ in range(3):
+            self.c.flag(b, None, "too fast")
+        for left in (1800, 61, 60, 1):  # (its last minute is still of the long one)
+            self.t = self.row(b)["cooldown"] - left
+            self.assertEqual([self.c.me(b)[k] for k in ("cooldown", "cooldownOf", "cooldownWhy")], [left, 1800, "flags"])
+        x = self.new()
+        for _ in range(3):  # (the wait of the disputes says so too)
+            self.ends(x, "won", self.new(), "won")
+        self.t = self.row(x)["cooldown"] - 5
+        self.assertEqual(self.c.me(x)["cooldownWhy"], "flags")
+
     def test_dispute_after_punishment(self):
         for x, y in (("desync", "won"), ("won", "won")):  # (a punishment that was served does not come back for these)
             a = self.new()
@@ -353,6 +374,54 @@ class Rules(unittest.TestCase):
         self.go(18)
         self.assertIn(a, self.c.active)
 
+    def on(self, p, link, ip):
+        return self.c.enqueue(p, BUILD, 1, ip, "eu", link)
+
+    def test_cable_first(self):
+        a, b, d = self.new(3, 1500, 9)
+        self.on(a, 1, "1"); self.on(b, 2, "2")
+        self.go(15)
+        self.assertNotIn(a, self.c.active)  # (cable and Wi-Fi: not at once)
+        self.on(d, 1, "3")
+        self.go(1)
+        self.assertEqual(self.c.active[a], self.c.active.get(d))
+        self.assertEqual(self.c.state(a)["rivalLink"], 1)
+
+    def test_cable_then_anyone(self):
+        a, b = self.new(2, 1500, 9)
+        self.on(a, 1, "1"); self.on(b, 2, "2")
+        self.go(19)
+        self.assertNotIn(a, self.c.active)
+        self.go(2)
+        self.assertEqual(self.c.active[a], self.c.active.get(b))
+        self.assertEqual((self.c.state(a)["rivalLink"], self.c.state(b)["rivalLink"]), (2, 1))
+
+    def test_cable_counts_from_its_own_search(self):  # (Wi-Fi waiting for long does not take it from one who just came)
+        a, b = self.new(2, 1500, 9)
+        self.on(a, 2, "1"); self.go(60); self.on(b, 1, "2"); self.go(10)
+        self.assertNotIn(b, self.c.active)
+        self.go(12)
+        self.assertEqual(self.c.active[a], self.c.active.get(b))
+
+    def test_link_nobody_waits_for(self):  # (Wi-Fi with Wi-Fi, and a game of before with either: at once)
+        for x, y in ((2, 2), (1, 0), (0, 2), (0, 0), (1, "2"), (True, 2), (1, None), (1, 7)):
+            a, b = self.new(2, 1500, 9)
+            self.on(a, x, "1"); self.on(b, y, "2"); self.go(1)
+            self.assertEqual(self.c.active[a], self.c.active.get(b), (x, y))
+            self.assertEqual(self.c.state(a)["rivalLink"], y if type(y) is int and y in (1, 2) else 0)
+
+    def test_cable_after_the_wait_still_nearer(self):
+        a, b, d = self.new(3, 1500, 9)
+        self.c.run("UPDATE players SET mmr = 1530 WHERE id = ?", d)
+        self.on(a, 1, "1"); self.go(25); self.on(b, 2, "2"); self.on(d, 1, "3"); self.go(1)
+        self.assertEqual(self.c.active[a], self.c.active.get(d))  # (30 points away on cable before 0 on Wi-Fi)
+
+    def test_link_kept_when_put_back(self):
+        a, b = self.new(2, 1500, 9)
+        self.on(a, 1, "1"); self.on(b, 1, "2"); self.go(1)
+        self.c.accept(b, self.c.active[b], False)
+        self.assertEqual(self.c.queue[a]["link"], 1)
+
     def test_kept_apart(self):
         a, b, d = self.new(3)
         self.c.enqueue(a, BUILD, 1, "1", "")
@@ -449,6 +518,13 @@ class Rules(unittest.TestCase):
             self.c.tick()
         self.assertEqual(self.c.queue, {})
 
+    def test_address_seen(self):  # (v57) a game that knows only its home network's address: the one the service sees goes along
+        self.assertEqual(core.reachable(["192.168.0.2:5000"], "8.8.4.4"), ["8.8.4.4:5000", "192.168.0.2:5000"])
+        self.assertEqual(core.reachable(["100.70.1.2:5000", "relay=9.9.9.9:3478"], "8.8.4.4")[0], "8.8.4.4:5000")
+        for addrs, ip in ((["1.2.3.4:5", "192.168.0.2:5"], "8.8.4.4"), (["192.168.0.2:5"], "192.168.0.9"), (["192.168.0.2:5"], "2001:db8::1"), (["192.168.0.2:5"], ""), (["relay=9.9.9.9:1"], "8.8.4.4")):
+            self.assertEqual(core.reachable(addrs, ip), addrs)
+        self.assertTrue(all(core.good_addr(a) for a in core.reachable(["10.0.0.2:5", "relay=9.9.9.9:3478"], "8.8.4.4")))
+
     def test_room(self):
         a, b = self.new(2)
         m = self.pair(a, b)
@@ -476,9 +552,9 @@ class Rules(unittest.TestCase):
 
     # ---- accounts
     def test_names(self):
-        for n in ("Goku", "a b c", "Kakarot_99", "x.y-z"):
+        for n in ("Goku", "a b c", "Kakarot_99", "x.y-z", "abc", "GokuUltraInstinto20", "a" * 20):
             check_name(n)
-        for n in ("ab", "a" * 16, " ab", "ab ", "a|b", 'a"b', "ñandu", "Put4 x", "", None, 5, "a\nb"):
+        for n in ("ab", "a" * 21, " ab", "ab ", "a|b", 'a"b', "ñandu", "Put4 x", "", None, 5, "a\nb"):
             with self.assertRaises(Refused):
                 check_name(n)
         self.new()
@@ -896,6 +972,74 @@ class CasualQuick(unittest.TestCase):
             self.c.room("poll", {"code": "ABCDEF", "key": "x"})
 
 
+class OpenLobbies(unittest.TestCase):
+    """The open lobbies that "Buscar salas" lists (v57)."""
+    def setUp(self):
+        self.t = 1_800_000_000
+        self.c = core.Lobbies(lambda: self.t)
+
+    def put(self, who, ip="198.51.100.7", **more):
+        b = dict(v=21, data="a" * 16, who=who * 16, name=who, icon=5, country=135, kind=0, n=1, max=8, busy=0, locked=False, code="ABCDE" + who)
+        b.update(more)
+        return self.c.put(b, ip)
+
+    def rows(self, v=21, data="a" * 16):
+        return [r.split("|") for r in self.c.rows({"v": v, "data": data})["rows"]]
+
+    def test_listed_while_it_says_so(self):
+        self.put("A")
+        self.assertEqual(self.rows()[0][1:], ["A", "5", "135", "0", "1", "8", "0", "0", "ABCDEA"])
+        first = self.rows()[0][0]
+        self.assertEqual(self.put("A"), {"ok": True, "id": int(first)})
+        self.t += 40
+        self.put("A", n=3, busy=1, kind=120)
+        self.t += 40
+        self.assertEqual(self.rows(), [[first, "A", "5", "135", "120", "3", "8", "1", "0", "ABCDEA"]])  # (the same lobby, as it is now)
+        self.t += 5
+        self.assertEqual(self.rows(), [])
+        self.put("A")
+        self.c.close({"who": "B" * 16})  # (nobody else's word closes it)
+        self.assertEqual(len(self.rows()), 1)
+        self.c.close({"who": "A" * 16})
+        self.assertEqual(self.rows(), [])
+
+    def test_private_says_no_code(self):
+        with self.assertRaises(Refused):
+            self.put("A", locked=True)
+        self.put("A", locked=True, code="")
+        self.assertEqual(self.rows()[0][-2:], ["1", ""])
+        self.assertNotIn("A" * 16, str(self.c.rows({"v": 21, "data": "a" * 16})))  # (nor its owner's secret)
+
+    def test_only_those_one_can_enter(self):
+        self.put("A")
+        self.assertEqual((self.rows(v=20), self.rows(data="b" * 16)), ([], []))
+
+    def test_order(self):
+        for k, (who, more) in enumerate((("A", {}), ("B", dict(n=8)), ("C", dict(busy=1)), ("D", {}))):
+            self.t += 1
+            self.put(who, ip=f"198.51.100.{k}", **more)
+        self.assertEqual([r[1] for r in self.rows()], ["D", "A", "C", "B"])
+
+    def test_names(self):
+        self.put("A", name='Go|ku"\\ \u00f1\n')
+        self.put("B", name="|")
+        self.put("C", name="K" * 40)
+        self.assertEqual(sorted(r[1] for r in self.rows()), ["Goku", "K" * 20, "Player"])
+
+    def test_limits(self):
+        for who in "ABCD":
+            self.put(who)
+        with self.assertRaises(Refused):
+            self.put("E")
+        self.put("A", n=2)  # (its own word is always taken)
+        self.put("E", ip="198.51.100.8")
+        for bad in (dict(n=0), dict(n=9), dict(max=33), dict(kind=-1), dict(kind=True), dict(busy=2), dict(locked=1), dict(code="abc"), dict(code=5), dict(v="21"), dict(data="x"),
+                    dict(who="short"), dict(who=None), dict(icon="5")):
+            with self.assertRaises(Refused, msg=str(bad)):
+                self.c.put(dict(dict(v=21, data="a" * 16, who="F" * 16, name="F", icon=5, country=135, kind=0, n=1, max=8, busy=0, locked=False, code="ABCDEF"), **bad), "198.51.100.9")
+        self.assertEqual(len(self.rows()), 5)
+
+
 class Bots(unittest.TestCase):
     def test_season(self):
         """600 bots of known strength, thousands of searches and matches, through the very rules."""
@@ -1061,6 +1205,14 @@ class Served(unittest.TestCase):
         self.assertEqual(self.post("result", token=a, match=m)[1]["delta"], 20)
         self.assertEqual(self.post("login", user="goku", **{"pass": "kame hame ha"})[1]["name"], "Goku")
 
+    def test_open_lobbies(self):
+        me = dict(v=21, data="a" * 16, who="k" * 16, name="Goku", icon=1, country=2, kind=0, n=1, max=8, busy=0, locked=False, code="ABC234")
+        self.assertEqual(self.post("/v1/lobby", **me)[0], 200)
+        self.assertEqual(self.post("/v1/lobbies", v=21, data="a" * 16)[1]["rows"][0].split("|")[1:], ["Goku", "1", "2", "0", "1", "8", "0", "0", "ABC234"])
+        self.assertEqual(self.post("/v1/lobby", **dict(me, locked=True))[0], 400)
+        self.assertEqual(self.post("/v1/lobby", who="k" * 16, close=True)[0], 200)
+        self.assertEqual(self.post("/v1/lobbies", v=21, data="a" * 16)[1], {"rows": [], "total": 0})
+
     def test_no_session(self):
         for what in ("me", "profile", "top", "queue", "cancel", "wait", "accept", "failed", "connected", "report", "result", "delete", "passwd", "logout"):
             for t in (None, "", "0" * 64, 5, [], {}, "x" * 3000):
@@ -1192,6 +1344,72 @@ class Served(unittest.TestCase):
         self.assertEqual(self.post("/admin/status", admin=True)[1]["players"], 2)
         self.assertEqual(self.raw("POST", "/admin/upload", data, {"X-Admin-Key": KEY})[0], 200)
 
+    def test_long_names(self):
+        n = ("GokuUltraInstinto20", "VegetaBlueEvolution1")  # (19 and 20 letters)
+        a, b = self.account(n[0]), self.account(n[1])
+        self.assertEqual(self.post("friend_add", token=a, user=n[1]), (200, {"rel": "out"}))
+        self.assertEqual(self.post("friend_answer", token=b, user=n[0], yes=True), (200, {"rel": "f"}))
+        self.assertEqual(self.post("chat_send", token=b, user=n[0], text="hola")[0], 200)
+        self.assertEqual(self.post("history", token=a, user=n[1])[1]["name"], n[1])
+        self.assertEqual(self.post("login", user=n[1].lower(), **{"pass": "kame hame ha"})[1]["name"], n[1])
+        m = self.match(a, b)
+        self.assertEqual((m != "", self.post("wait", token=a)[1]["rival"]), (True, n[1]))
+
+    def test_rescue(self):
+        me = {"pass": "kame hame ha"}
+        old = self.post("register", user="Raditz", **me)[1]
+        self.assertNotIn("code", old)  # (a game of before never asked)
+        self.assertEqual(self.post("me", token=old["token"])[1]["rescue"], 0)
+        code, r = self.post("register", user="Goku", rescue=True, **me)
+        self.assertEqual(code, 200)
+        self.assertRegex(r["code"], r"^[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){2}$")
+        self.assertEqual(self.post("me", token=r["token"])[1]["rescue"], 1)
+        other = self.post("login", user="goku", **me)[1]["token"]
+        no = (403, {"error": "wrong code"})
+        self.assertEqual(self.post("rescue", user="Goku", code="AAAA-BBBB-CCCC", new="otra clave 9"), no)
+        self.assertEqual(self.post("rescue", user="Nadie", code=r["code"], new="otra clave 9"), no)  # (the same word: who has an account is not told)
+        self.assertEqual(self.post("rescue", user="Raditz", code=r["code"], new="otra clave 9"), no)
+        for bad in (None, 7, "", "- -", "x" * 500, {"a": 1}):
+            self.assertEqual(self.post("rescue", user="Goku", code=bad, new="otra clave 9"), no)
+        self.assertEqual(self.post("rescue", user="Goku", code=r["code"], new="corta"), (400, {"error": "bad password"}))
+        self.assertEqual(self.post("login", user="Goku", **me)[0], 200)  # (nothing has changed so far)
+        code, n = self.post("rescue", user="gOKU", code=" " + r["code"].lower().replace("-", " "), new="otra clave 9")
+        self.assertEqual((code, n["name"]), (200, "Goku"))
+        self.assertNotEqual(n["code"], r["code"])
+        self.assertEqual(self.post("me", token=n["token"])[1]["name"], "Goku")
+        for t in (r["token"], other):  # (the other PCs are out)
+            self.assertEqual(self.post("me", token=t)[0], 401)
+        self.assertEqual(self.post("login", user="Goku", **me)[0], 401)
+        self.assertEqual(self.post("login", user="Goku", **{"pass": "otra clave 9"})[0], 200)
+        self.assertEqual(self.post("rescue", user="Goku", code=r["code"], new="tercera clave"), no)  # (used)
+        # a new one, with the password; the one before is no longer good
+        self.assertEqual(self.post("rescue_new", token=n["token"], **me), (401, {"error": "wrong login"}))
+        self.assertEqual(self.post("rescue_new", token="0" * 64, **{"pass": "otra clave 9"})[0], 401)
+        k = self.post("rescue_new", token=n["token"], **{"pass": "otra clave 9"})[1]["code"]
+        self.assertEqual(self.post("rescue", user="Goku", code=n["code"], new="tercera clave"), no)
+        # two at once with the same code: one of them
+        out = self.both(lambda w: self.post("rescue", user="Goku", code=k, new=w)[0], "tercera clave", "cuarta clave 4")
+        self.assertEqual(sorted(out), [200, 403])
+        # the digest is all that is kept, and it goes with the account
+        db = sqlite3.connect(self.dir + "/ranked.db")
+        self.assertRegex(db.execute("SELECT code FROM rescue").fetchone()[0], r"^[0-9a-f]{32}:[0-9a-f]{64}$")
+        word = {"pass": ("tercera clave", "cuarta clave 4")[out.index(200)]}
+        self.assertEqual(self.post("delete", token=self.post("login", user="Goku", **word)[1]["token"], **word)[1], {"state": "deleted"})
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM rescue").fetchone()[0], 0)
+        db.close()
+
+    def test_rescue_limits(self):
+        r = self.post("register", user="Goku", rescue=True, **{"pass": "kame hame ha"})[1]
+        for _ in range(9):  # (who forgot the password tries it until the service says enough: the code still works)
+            last = self.post("login", user="Goku", **{"pass": "no me acuerdo"})[0]
+        self.assertEqual(last, 429)
+        self.assertEqual(self.post("rescue", user="Goku", code=r["code"], new="otra clave 9")[0], 200)
+        said = [self.post("rescue", user="Goku", code="AAAA-BBBB-CCCC", new="otra clave 9")[0] for _ in range(9)]
+        self.assertEqual((said[0], said[-1]), (403, 429))
+        self.stop()
+        self.assertNotIn(r["code"][:4], self.out)  # (never in the log)
+        self.start()
+
     def test_social(self):
         a, b = self.account("Goku"), self.account("Vegeta")
         self.assertEqual(self.post("friend_add", token=a, user="Vegeta"), (200, {"rel": "out"}))
@@ -1201,7 +1419,10 @@ class Served(unittest.TestCase):
         row = self.post("chat", token=a, user="Vegeta", after=0)[1]["rows"][0].split("|")
         self.assertEqual(bytes.fromhex(row[4]).decode("latin-1"), "¡hola!")
         self.assertEqual(self.post("friends", token=a)[1]["rows"][0].split("|")[:1], ["Vegeta"])
-        self.assertEqual(self.post("history", token=a, user="Vegeta")[1]["rows"], [])
+        for who, seen in ((dict(user="Vegeta"), "Vegeta"), (dict(name="Vegeta"), "Vegeta"), (dict(user=""), "Goku"), (dict(name=""), "Goku"), ({}, "Goku")):  # (user or name: whose; none: one's own)
+            r = self.post("history", token=a, **who)[1]
+            self.assertEqual((r["name"], r["rows"]), (seen, []))
+        self.assertEqual(self.post("history", token=a, name="Nobody"), (404, {"error": "no player"}))
         big = base64.b64encode(b"BT3R" + os.urandom(500_000)).decode()  # (a replay's size gets in: then no such match)
         self.assertEqual(self.post("replay_put", token=a, match="0" * 16, data=big), (404, {"error": "no match"}))
         self.assertEqual(self.post("replay_get", token=a, match="0" * 16), (404, {"error": "no replay"}))

@@ -110,8 +110,11 @@ typedef struct SaveData {
     /* 0x2EC8 */ u8 item[SAVE_ITEM_COUNT]; /* SAVE_ITEM_* per item; ids are 1-based elsewhere (0x2EC7 + id) */
     /* 0x3026 */ u8 unk3026[2];
     /* 0x3028 */ s32 money;         /* 0..SAVE_MONEY_MAX */
-    /* 0x302C */ u8 unk302C[SAVE_SIZE - 0x302C];
+    /* 0x302C */ u8 unk302C[SAVE_SIZE - 0x302C - 4];
+    /* 0x3FFC */ s32 portMark;      /* (port, v57) SAVE_PORT_MARK: this save has had the port's own camera type and shake once; 0 in the game's */
 } SaveData;
+
+#define SAVE_PORT_MARK 0x37355F4F /* "O_57" */
 
 /* Header of common file 4 (gCommonRes->data[2]): byte offsets of its tables, rounded down to 4. */
 typedef struct ItemFile {

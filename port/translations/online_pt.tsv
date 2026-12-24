@@ -39,6 +39,50 @@ On to the next round. Back to the tournament...	Passa de fase. Voltando ao torne
 FCR (FORMAT WITH RULES)	FCR (FORMATO COM REGRAS)
 FCR mode: a format with rules	Modo FCR: Formato Com Regras
 FCR: no Speed Booster. Whoever slips a life burst with an image skill has no Blast 2 or Ultimate for 2 seconds.	FCR: sem Speed Booster. Quem escapar da perda de vida com uma habilidade de imagem fica 2 segundos sem poderes.
+Find Lobbies	Procurar salas
+See	Ver
+Public Lobby	Sala pública
+Private Lobby	Sala privada
+Public Tournament	Torneio público
+Private Tournament	Torneio privado
+ANYONE COMES IN	ENTRA QUALQUER UM
+ONLY WITH THE CODE	SÓ COM O CÓDIGO
+See the lobbies that are open and enter the one you like.	Veja as salas que estão abertas e entre na que quiser.
+It is shown on Find Lobbies and anyone can come in. Set the rules on its page!	Vai aparecer em «Procurar salas» e qualquer um poderá entrar. As regras são definidas na página dela!
+@'s lobby is private. Type its code: whoever made it gives it to you.	A sala de @ é privada. Digite o código: quem criou a sala passa para você.
+%d OPEN LOBBY	%d ABERTA
+%d OPEN LOBBIES	%d ABERTAS
+Team vs Team	Equipe vs equipe
+3 vs 3 tournament	Torneio 3 vs 3
+1 vs 1 tournament	Torneio 1 vs 1
+DP battle: %d	Combate DP: %d
+Team battle	Combate em equipe
+One on one	Um contra um
+Full	Cheia
+Under way	Em andamento
+Fighting	Em combate
+Waiting	Esperando
+Enter	Entrar
+Create	Criar
+THAT LOBBY IS FULL	ESSA SALA ESTÁ CHEIA
+THAT LOBBY HAS CLOSED	ESSA SALA JÁ FECHOU
+O N L I N E   B A T T L E   ›   L O B B I E S	B A T A L H A   O N L I N E   ›   S A L A S
+%d open lobby	%d sala aberta
+%d open lobbies	%d salas abertas
+Looking for lobbies...	Procurando salas...
+There are no open lobbies yet. Create yours!	Ainda não há salas abertas. Crie a sua!
+There are no open lobbies yet.	Ainda não há salas abertas.
+LOBBY OF	SALA DE
+MODE	MODO
+PLAYERS	JOGADORES
+STATE	ESTADO
+ENTRY	ENTRADA
+With a code	Com código
+Come right in	Entra direto
+The list keeps itself up to date. Choose one and enter!	A lista se atualiza sozinha. Escolha uma e entre!
+The service does not answer	O servidor não responde
+Move	Mover
+
 ## es" those whose key is the Spanish one. key<TAB>portugues. Then: python port/tbo/src/gen_online_pt.py
 Quick Match	Busca rápida
 Lobby	Sala
@@ -576,7 +620,6 @@ Log in	Entrar
 Create a new account	Criar conta nova
 Your account	Sua conta
 Deleting the account removes your name, password, country, icon, points, friends and messages from the service. It cannot be undone. Your password is asked for. Private lobbies need no account.	Apagar a conta remove do servidor seu nome, senha, país, ícone, pontos, amigos e mensagens. Não dá para desfazer. A senha será pedida. Para as salas privadas não é preciso ter conta.
-Ranked battles, friends, the chat and your profile on another PC need it. The password has 8 characters or more and is kept neither on this PC nor on the service (only a digest nobody can read). Do not use one you have elsewhere. There is no e-mail: if you forget it, the administrator has to give you a new one.	É necessária para os amigos, o chat e para levar seu perfil a outro PC. A senha tem 8 caracteres ou mais e não fica salva neste PC nem no servidor (só um resumo que ninguém consegue ler). Não use uma que você tenha em outro lugar. Não há e-mail: se esquecer, terá que pedir uma nova ao administrador.
 Your player name	Seu nome de jogador
 Your password	Sua senha
 Password, to delete the account	Senha, para apagar a conta
@@ -1365,6 +1408,12 @@ Rivals within %d MMR points	Rivais a no máximo %d pontos de MMR
 Widening the search little by little	Ampliando a busca aos poucos
 Someone of your level first; the search widens with time.	Primeiro alguém do seu nível; a busca se amplia com o tempo.
 %d searching now	%d buscando agora
+Cable	Cabo
+Wi-Fi	Wi-Fi
+Unknown	Desconhecida
+Your connection:	Sua conexão:
+Someone of your level and on cable first; the search widens with time.	Primeiro alguém do seu nível e com cabo; a busca se amplia com o tempo.
+Someone of your level first; on Wi-Fi it can take a little longer.	Primeiro alguém do seu nível; com Wi-Fi pode demorar um pouco mais.
 Searching for a rival of your level.	Buscando um rival do seu nível.
 Rival found!	Rival encontrado!
 Connecting...	Conectando...
@@ -1378,7 +1427,47 @@ Ranked service: no answer	Servidor da ranqueada: sem resposta
 Ranked service: connected	Servidor da ranqueada: conectado
 Ranked battles and the rankings cannot be had right now. Private lobbies and the rest of the game work as always. It is tried again by itself.	Agora não é possível jogar a ranqueada nem ver a classificação. As salas privadas e o resto do jogo funcionam normalmente. Ele tenta de novo sozinho.
 One on one, three fighters each, the best of three fights: the first to win two. The whole match moves your MMR once: beating someone better gives more points. No time limit and no pause. Closing the game or leaving the battle is a defeat.	Um contra um, três lutadores cada, melhor de três lutas: ganha quem chegar a duas. A partida inteira move seu MMR uma única vez: vencer alguém melhor dá mais pontos. Sem limite de tempo e sem pausa. Fechar o jogo ou sair da luta é uma derrota.
-You can search again in %d min	Você pode buscar de novo em %d min
+Sign up	Me inscrever
+A wait of 1 minute	Espera de 1 minuto
+A wait of %d minutes	Espera de %d minutos
+For several matches left or with a doubtful result.	Por várias partidas abandonadas ou com resultado duvidoso.
+For declining a battle or not accepting it in time.	Por recusar uma luta ou não aceitar a tempo.
+%d s left	Faltam %d s
+%s left	Faltam %s
+Signed up: the search begins as soon as it is over	Inscrito: a busca começa assim que terminar
+Press	Aperte
+and the search will begin by itself when it is over	e a busca começará sozinha ao terminar
+Starting in %s	Começa em %s
+Recovery code	Código de recuperação
+Code	Código
+New password	Senha nova
+Change the password	Mudar senha
+I forgot my password	Esqueci minha senha
+ONE MOMENT: ASKING THE SERVICE	UM MOMENTO: PERGUNTANDO AO SERVIDOR
+THE CODE HAS 12 LETTERS AND DIGITS	O CÓDIGO TEM 12 LETRAS E NÚMEROS
+Wrong name or code. Each code is good for one use.	Nome ou código incorretos. Cada código serve uma única vez.
+Account created!	Conta criada!
+Password changed!	Senha alterada!
+This is your recovery code	Este é seu código de recuperação
+This is your new code: the one before is no longer good	Este é seu código novo: o anterior não serve mais
+If you forget your password, it lets you set a new one.	Se esquecer sua senha, com ele você pode criar uma nova.
+Copy it or take a photo of it: it is shown only this once.	Copie ou tire uma foto: ele só aparece esta vez.
+Give it to nobody.	Não passe para ninguém.
+Copied	Copiado
+Copy the code	Copiar código
+I have kept it	Já guardei
+Made	Criado
+Not made yet	Não criado
+You have no recovery code yet: make it now and keep it.	Você ainda não tem código de recuperação: crie agora e guarde.
+The recovery code lets you set a new password if you forget yours. Your password of now is asked for. If you had one, the new one replaces it.	O código de recuperação serve para criar uma senha nova se você esquecer a sua. Pediremos a senha atual. Se você já tinha um, o novo o substitui.
+Type your name, the recovery code you kept and the password you want from now on. Your other PCs are logged out and you get a new code: each one is good for one use.	Escreva seu nome, o código de recuperação que guardou e a senha que quer ter agora. A sessão será encerrada nos seus outros PCs e você receberá um código novo: cada um serve uma única vez.
+No code? Ask the administrator for a new password.	Sem código? Peça uma senha nova ao administrador.
+Your recovery code	Seu código de recuperação
+Your new password	Sua senha nova
+Your password of now	Sua senha atual
+Type your code, or paste it with Ctrl+V.	Escreva seu código ou cole com Ctrl+V.
+Set a new password with your recovery code.	Crie uma senha nova com seu código de recuperação.
+Ranked battles, friends, the chat and your profile on another PC need it. The password has 8 characters or more and is kept neither on this PC nor on the service (only a digest nobody can read). Do not use one you have elsewhere. With the account you get a recovery code: keep it, it lets you set another password if you forget this one.	A ranqueada, os amigos, o chat e levar seu perfil para outro PC precisam dela. A senha tem 8 caracteres ou mais e não fica guardada neste PC nem no servidor (só um resumo que ninguém pode ler). Não use uma que você tenha em outro lugar. Ao criar a conta você recebe um código de recuperação: guarde-o, com ele poderá criar outra senha se esquecer esta.
 A 3 on 3 battle that moves your rank.	Luta 3 contra 3 que move seu nível.
 The 100 best of the world and of your country.	Os 100 melhores do mundo e do seu país.
 Your numbers and your ranked matches.	Seus números e suas partidas ranqueadas.

@@ -19,7 +19,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core as rules  # noqa: E402
-from core import CFG, Core, Refused, NOBODY, check_name, check_pass, pass_hash, pass_ok  # noqa: E402
+from core import CFG, Core, Refused, NOBODY, check_name, check_pass, code_plain, new_code, pass_hash, pass_ok  # noqa: E402
 
 MAX_BODY, MAX_HEAD, MAX_CONNS, WAIT, IDLE = 4096, 8192, 4000, 8, 40
 ENV = os.environ
@@ -100,6 +100,11 @@ class Server:
         async with self.hashing:
             return await asyncio.to_thread(f, *a)
 
+    async def fresh_code(self):
+        """(v57) A recovery code and its digest."""
+        code = new_code()
+        return code, await self.slow(pass_hash, code_plain(code))
+
     async def wait(self, pid, seen):
         e = asyncio.Event()
         mine = self.events.setdefault(pid, set())
@@ -141,7 +146,30 @@ class Server:
             check_pass(word, name)
             if c.one("SELECT 1 FROM players WHERE name = ?", name):
                 raise Refused("name taken", 409)
-            return c.register(name, await self.slow(pass_hash, word), b.get("country", 0), b.get("icon", -1), b.get("color", 0))
+            stored = await self.slow(pass_hash, word)
+            code, kept = await self.fresh_code() if b.get("rescue") is True else (None, None)  # (v57: only a game that shows it asks)
+            r = c.register(name, stored, b.get("country", 0), b.get("icon", -1), b.get("color", 0))
+            if code:
+                c.rescue_set(c.one("SELECT id FROM players WHERE name = ?", name)["id"], kept)
+                r["code"] = code
+            return r
+        if what == "rescue":  # (v57: the password is forgotten: the code and a new one. Limits of its own: who comes here has just failed to log in)
+            take("code:" + ip, 30, 900)
+            if not isinstance(name, str) or not code_plain(b.get("code")):
+                raise Refused("wrong code", 403)
+            take("code:" + name.lower()[:20] + ":" + ip, 8, 900)
+            take("code:" + name.lower()[:20], 60, 900)
+            check_pass(b.get("new"), name)
+            p = c.rescue_of(name)
+            if not await self.slow(pass_ok, code_plain(b["code"]), p["code"] if p else NOBODY) or not p:
+                raise Refused("wrong code", 403)
+            if p["banned"]:
+                raise Refused("banned", 403)
+            stored = await self.slow(pass_hash, b["new"])
+            code, kept = await self.fresh_code()
+            c.rescue_use(p["id"], p["code"], stored)
+            c.rescue_set(p["id"], kept)
+            return {"token": c.session(p["id"]), "name": p["name"], "code": code}
         if what == "login":
             take("login:" + ip, 30, 900)
             if not isinstance(name, str) or not isinstance(word, str) or len(word) > 64:
@@ -167,16 +195,20 @@ class Server:
             case "profile": return c.profile(pid, b.get("country"), b.get("icon"), b.get("color"))
             case "top": return c.top(b.get("country", 0))
             case "logout": return c.logout(pid, b["token"])
-            case "passwd" | "delete":
+            case "passwd" | "delete" | "rescue_new":
                 take("pw:" + pid, 8, 900)
                 if not isinstance(word, str) or not await self.slow(pass_ok, word, c.one("SELECT pass FROM players WHERE id = ?", pid)["pass"]):
                     raise Refused("wrong login", 401)
                 if what == "delete":
                     return c.remove(pid)
+                if what == "rescue_new":  # (v57: the code before, if any, is no longer good)
+                    code, kept = await self.fresh_code()
+                    c.rescue_set(pid, kept)
+                    return {"code": code}
                 check_pass(b.get("new"))
                 c.new_pass(pid, await self.slow(pass_hash, b["new"]))
                 return {"token": c.session(pid)}
-            case "queue": return c.enqueue(pid, b.get("build"), b.get("ver"), ip, region)
+            case "queue": return c.enqueue(pid, b.get("build"), b.get("ver"), ip, region, b.get("link"))
             case "cancel": return c.cancel(pid)
             case "wait": return await self.wait(pid, b.get("tag"))
             case "accept": return c.accept(pid, m, b.get("yes"))
@@ -200,7 +232,7 @@ class Server:
             case "chat": return c.chat(pid, name, b.get("after"))
             case "history":
                 take("hist:" + pid, 60, 60)
-                return c.history(pid, name or "")
+                return c.history(pid, name or b.get("name") or "")  # ("name": how the games up to 0.56.1 ask)
             case "replay_put":
                 take("rput:" + pid, 10, 3600)
                 try:
@@ -352,6 +384,10 @@ class Server:
                     return 200, casual.quick(b, ip)
                 if what == "queues":
                     return 200, casual.queues(b.get("v"))
+                if what == "lobbies":  # (v57) the open lobbies, for "Buscar salas"
+                    return 200, self.core.lobbies.rows(b)
+                if what == "lobby":  # ... and an owner's word that its own is there, or that it is closed
+                    return 200, self.core.lobbies.close(b) if b.get("close") is True else self.core.lobbies.put(b, ip)
                 if what in ("poll", "leave", "addrs", "relay") and casual.has(b):
                     if what == "relay":
                         casual.room("poll", b)
@@ -361,7 +397,7 @@ class Server:
                     self.core.room("poll", b)
                     return 200, self.turn()
                 if what in ("quick", "poll", "leave", "addrs"):
-                    return 200, self.core.room(what, b)
+                    return 200, self.core.room(what, b, ip)
                 return 404, {"error": "not found"}
             if path.startswith("/r2/"):
                 return 200, await self.call(path[4:], b, ip, region)

@@ -43,7 +43,7 @@ typedef struct PortSocialView {
     int listGen, searchGen, chatGen; /* raised as each changes */
     int counts[4];                     /* SO_FRIENDS ... SO_SEARCH */
     int online, unread;                /* friends on line; messages not read, all friends */
-    char chatWith[20];
+    char chatWith[24];
     int chatCount, chatStatus;
     char note[96];                     /* the last action's word, for a moment */
     int noteGen, noteBad;
