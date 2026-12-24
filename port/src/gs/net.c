@@ -2863,6 +2863,7 @@ int Port_NetActive(void) {
 /* BT3_TEST_SERIES=<digits> (with BT3_NET_SCRIPT): this copy plays a private lobby's series by what it sees. Its answer in
    each series menu, one digit after the other (1 the first choice, 2 the second, 0 none: it waits); in a team select it
    takes three fighters, moves the second with L1 and R1 and goes on. The fights and the rest are the table's. */
+static int sTestTeams;
 static void test_series(unsigned tick, uint8_t *mine) {
     extern int TeamSel_TestState(int side, int *cur, int *count, int *chara);
     static const char *plan;
@@ -2896,9 +2897,22 @@ static void test_series(unsigned tick, uint8_t *mine) {
         st = TeamSel_TestState(sMe, &cur, &count, chara);
         if (st < 0) {
             step = lastCount = 0;
+            sTestTeams = 0;
             return;
         }
         memcpy(mine, kIdle, PAD);
+        if (getenv("BT3_TEST_TEAMS") != NULL) { /* (v55) its team out of the saved ones (roster_teams.c): L3, the one BT3_TEST_TEAMS says, START */
+            extern const void *Port_RosterMine(int side);
+            int up = Port_RosterMine(sMe) != NULL, want = atoi(getenv("BT3_TEST_TEAMS"));
+            if (tick % 20 == 0) fprintf(stderr, "bt3: series: test: teams: step %d, %d chosen: %d %d %d\n", sTestTeams, count, chara[0], chara[1], chara[2]);
+            if (tick % 20 < 4 && tick % 40 < 20) {
+                press = !up ? (sTestTeams == 0 ? 0x0002 : count >= 3 ? 0x0008 : 0) : sTestTeams <= want ? 0x0020 : 0x0008;
+                if (tick % 20 == 3 && (up || sTestTeams == 0)) sTestTeams++;
+                mine[0] = (uint8_t)~(press & 0xFF);
+                mine[1] = (uint8_t)~(press >> 8);
+            }
+            return;
+        }
         if (tick % 20 == 0) {
             fprintf(stderr, "bt3: series: test: select: state %d, cursor %d, %d chosen: %d %d %d, step %d\n", st, cur, count, chara[0], chara[1], chara[2], step);
         }

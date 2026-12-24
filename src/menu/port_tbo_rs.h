@@ -8,6 +8,7 @@
  */
 #include "menu/tbo_face_at.h"
 #include "../../port/src/gs/roster_search.h"
+#include "../../port/src/gs/roster_teams.h"
 
 extern int Port_UiMs(void);
 extern int Port_NetStats(int *out);
@@ -107,7 +108,9 @@ static void Rs_Body(s32 chara, f32 x0, f32 y0, f32 x1, f32 y1, f32 vb, s32 flip,
     }
 }
 /* (v49) a place the mouse can click; lit a little while the pointer is on it */
+static s32 sRsNoHot; /* (v55) the saved teams are up: what is under them is not clicked */
 static void Rs_Hot(f32 x0, f32 y0, f32 x1, f32 y1, s32 what, s32 which) {
+    if (sRsNoHot) return;
     if (Port_RosterHot((s32)(Ps_X(CX(RX(x0))) * 16.0f), (s32)(Ps_Y(CY(RY(y0))) * 16.0f), (s32)(Ps_X(CX(RX(x1))) * 16.0f), (s32)(Ps_Y(CY(RY(y1))) * 16.0f), what, which)) {
         Cz_Nine(TBO_CZ_BOX, RX(x0), RY(y0), RX(x1), RY(y1), 6.0f * sRsK, Ps_Tint(Ps_Rgba(0x9C, 0xEC, 0xFF, 0xFF)), 0x24);
     }
@@ -333,7 +336,10 @@ static s32 Rs_Looked(s32 n) {
 /* ---------------------------------------------------------------- the left: one's own */
 static void Rs_Own(s32 n) {
     RsSide *s = &gRoster.side[n];
-    s32 max = PortRs_Max(), count = PortRs_Count(n), k, chara = Rs_Looked(n), done = s->phase == RS_DONE, dp = gRoster.team && gTeamSel->battleType == 2;
+    const RosterMine *mine = Port_RosterMine(n); /* (v55) the saved teams: the one under the cursor, as if it were in */
+    const RosterTeam *pv = mine != NULL && mine->mode != ROSTER_MINE_NAME && mine->pick < mine->count ? &mine->team[mine->pick] : NULL;
+    s32 max = PortRs_Max(), count = pv != NULL ? (pv->n < max ? pv->n : max) : PortRs_Count(n), k, chara = pv != NULL ? pv->m[0][0] : mine != NULL && PortRs_Count(n) > 0 ? PortRs_Member(n, 0)->chara : Rs_Looked(n);
+    s32 done = s->phase == RS_DONE, dp = gRoster.team && gTeamSel->battleType == 2;
     s32 left = !Port_NetActive() && n == 1; /* (the second player of this computer, or the CPU's team) */
     TsCell *cell = PortRs_Cell(n, s->cell);
     f32 pitch = 76.0f, sw = 70.0f, x, e;
@@ -357,8 +363,13 @@ static void Rs_Own(s32 n) {
     Rs_Text(0, 163.0f, 63.5f, 19.0f, done ? L("LISTO", "READY") : L("ELIGIENDO", "CHOOSING"), 98.0f, 0, RS_WHITE, RS_WHITE, 0x80);
     Rs_Pic(TBO_RS_COUNT, 280.0f, 43.5f, 72.0f, 39.0f, 0x80);
     if (dp) {
-        sprintf(line, "DP %d / %d", (int)gTeamSel->side[n]->cost, (int)gTeamSel->dpMax);
-        Rs_Text(0, 362.0f, 63.0f, 18.0f, line, 100.0f, 0, RS_GOLD1, RS_GOLD2, 0x80);
+        s32 cost = gTeamSel->side[n]->cost, over;
+        if (pv != NULL) { /* (v55: the saved team's own) */
+            for (cost = k = 0; k < pv->n; k++) cost += ChrTbl_GetCost(pv->m[k][0]);
+        }
+        over = cost > gTeamSel->dpMax;
+        sprintf(line, "DP %d / %d", (int)cost, (int)gTeamSel->dpMax);
+        Rs_Text(0, 362.0f, 63.0f, 18.0f, line, 100.0f, 0, over ? RS_REDC : RS_GOLD1, over ? RS_REDC : RS_GOLD2, 0x80);
     }
     if (left && !dp) Rs_Text(0, 362.0f, 63.0f, 18.0f, Rs_Name(n, ""), 120.0f, 0, RS_WHITE, RS_WHITE, 0x80);
     sprintf(line, "%d / %d", (int)count, (int)max);
@@ -368,7 +379,18 @@ static void Rs_Own(s32 n) {
     Cz_Pic(TBO_RS_NAME, RX(-400.0f), RY(441.0f), RX(0.5f), RY(501.0f), 0.0f, 0.0f, 0.002f, 1.0f, PS_PLAIN, 0x80);
     Rs_Pic(TBO_RS_NAME, 0.0f, 441.0f, 372.0f, 60.0f, 0x80);
     Rs_Text(0, 166.0f, 460.0f, 22.0f, chara >= 0 ? Rs_Upper(Cz_FighterName(chara)) : L("BLOQUEADO", "LOCKED"), 300.0f, 1, RS_WHITE, RS_WHITE, 0x80);
-    if (!done && s->phase != RS_TEAM && s->phase != RS_SEARCH && PortRs_Chara(n) >= 0) {
+    if (pv != NULL || (mine == NULL && gRoster.team)) { /* (v55) the saved team that this is */
+        char *team = pv != NULL ? (char *)pv->name : (char *)Port_RosterMineName(n);
+        if (team != NULL && (pv != NULL || max < 5)) {
+            if (max < 5) {
+                Rs_Text(0, 52.0f + (f32)max * pitch, 532.0f, 12.5f, L("EQUIPO GUARDADO", "SAVED TEAM"), 178.0f, 0, RS_GREY, RS_GREY, 0x80);
+                Rs_Text(0, 52.0f + (f32)max * pitch, 552.0f, 18.0f, team, 178.0f, 0, RS_GOLD1, RS_GOLD2, 0x80);
+            } else {
+                Rs_Text(0, 166.0f, 484.0f, 15.0f, team, 280.0f, 1, RS_GOLD1, RS_GOLD2, 0x80);
+            }
+        }
+    }
+    if (mine == NULL && !done && s->phase != RS_TEAM && s->phase != RS_SEARCH && PortRs_Chara(n) >= 0) {
         s32 colors = PortRs_Colors(n);
         f32 bx = 22.0f;
         bx += Rs_Badge(bx, 484.0f, 14.0f, 10) + 6.0f;
@@ -400,7 +422,8 @@ static void Rs_Own(s32 n) {
     }
     for (k = 0; k < max; k++) {
         f32 y = 514.0f, h = 60.3f, grow = 0.0f;
-        s32 have = k < count, here = !done && k == s->slot && (s->phase == RS_TEAM || s->replace || k >= count), ch = have ? PortRs_Member(n, k)->chara : here ? PortRs_Chara(n) : -1;
+        s32 have = k < count, here = mine == NULL && !done && k == s->slot && (s->phase == RS_TEAM || s->replace || k >= count);
+        s32 ch = have ? (pv != NULL ? pv->m[k][0] : PortRs_Member(n, k)->chara) : here ? PortRs_Chara(n) : -1;
 
         x = 40.0f + (f32)k * pitch;
         if (s->replace && here) ch = PortRs_Chara(n);
@@ -429,7 +452,7 @@ static void Rs_Own(s32 n) {
     /* the forms of the fighter under the cursor (square) */
     Cz_Pic(TBO_RS_STRIP, RX(-400.0f), RY(587.0f), RX(482.0f), RY(651.0f), 0.0f, 0.0f, 1.0f, 1.0f, PS_PLAIN, 0x80);
     {
-        s32 forms = cell != NULL && cell->formCount > 1 && s->phase != RS_TEAM ? cell->formCount : 0, on = s->phase == RS_FORMS;
+        s32 forms = mine == NULL && cell != NULL && cell->formCount > 1 && s->phase != RS_TEAM ? cell->formCount : 0, on = s->phase == RS_FORMS;
         f32 w = forms > 5 ? 43.0f : 52.0f, h = 47.5f, step = w + 4.0f;
 
         x = 20.0f + Cz_Btn(CZ_B_SQUARE, RX(20.0f), RY(619.0f), 24.0f * sRsK) / sRsK + 6.0f;
@@ -457,7 +480,7 @@ static void Rs_Own(s32 n) {
 
     /* START */
     {
-        s32 ready = count >= PortRs_Min(), state = done ? 2 : ready ? 0 : 1, words = Port_MenuLang() != 1;
+        s32 ready = count >= PortRs_Min() && (pv == NULL || mine->why[mine->pick] == 0), state = done ? 2 : ready ? 0 : 1, words = Port_MenuLang() != 1;
         f32 full = ready && !done && count >= max ? 3.0f * Rs_Wave(1.8f) : 0.0f, v0 = (f32)state / 3.0f;
         f32 x0 = 34.0f - full, y0 = 653.0f - full * 0.27f, w = 372.0f + full * 2.0f, h = 101.0f + full * 0.54f;
 
@@ -465,7 +488,9 @@ static void Rs_Own(s32 n) {
         if (!words) {
             Rs_Text(0, 220.0f, 703.0f, 30.0f, state == 2 ? "CONFIRMED" : "FINISH", 170.0f, 1, state == 1 ? RS_GREY : RS_WHITE, state == 1 ? RS_GREY : state == 2 ? RS_GREEN : RS_GOLD1, 0x80);
         }
+        if (mine != NULL && mine->mode == ROSTER_MINE_LIST) sRsNoHot = 0; /* (this one is the list's too) */
         if (!done) Rs_Hot(x0 + 8.0f, y0 + 18.0f, x0 + w - 8.0f, y0 + h - 14.0f, RS_M_READY, 0);
+        sRsNoHot = mine != NULL;
     }
 }
 
@@ -641,6 +666,17 @@ static void Rs_Roster(s32 n) {
             Rs_Text(1, 1088.0f, 259.0f, 15.0f, line, 150.0f, 0, c, c, 0x80);
         }
     }
+    if (q == NULL && s->phase != RS_DONE && Port_RosterMineOn(n)) { /* (v55) the saved teams */
+        f32 bx = 1088.0f, w = Rs_TextW(0, L("MIS EQUIPOS", "MY TEAMS"), 16.5f) + Rs_BadgeW(16.0f, 12) + 56.0f;
+        u32 g0 = Ps_Rgba(0xE8, 0xB0, 0x48, 0x80), g1 = Ps_Rgba(0xB0, 0x7C, 0x24, 0x80);
+        Rs_Quad(bx + 9.0f, 243.0f, bx + w, 243.0f, bx, 275.0f, bx + w - 9.0f, 275.0f, g0, g0, g1, g1);
+        Rs_Quad(bx + 10.0f, 244.6f, bx + w - 2.2f, 244.6f, bx + 2.2f, 273.4f, bx + w - 10.0f, 273.4f, Ps_Rgba(0x3A, 0x30, 0x16, 0x80), Ps_Rgba(0x3A, 0x30, 0x16, 0x80), Ps_Rgba(0x23, 0x1C, 0x0C, 0x80), Ps_Rgba(0x23, 0x1C, 0x0C, 0x80));
+        x = bx + 15.0f;
+        x += Rs_Badge(x, 259.0f, 16.0f, 12) + 14.0f;
+        Rs_Text(1, x, 258.5f, 17.0f, "\xe2\x98\x85", 0.0f, 1, RS_GOLD1, RS_GOLD2, 0x80);
+        Rs_Text(0, x + 13.0f, 259.0f, 16.5f, L("MIS EQUIPOS", "MY TEAMS"), 0.0f, 0, RS_GOLD1, RS_GOLD2, 0x80);
+        Rs_Hot(bx, 243.0f, bx + w, 275.0f, RS_L_MINE, 0);
+    }
     if (q != NULL) { /* the letters, for a controller (a keyboard types) */
         for (k = 0; k < 28; k++) {
             s32 col = k % 14, line2 = k / 14, on = !q->inList && q->kx == col && q->ky == line2;
@@ -742,6 +778,191 @@ static void Rs_Roster(s32 n) {
     }
 }
 
+/* ---------------------------------------------------------------- (v55) the saved teams, over the roster's panel */
+/* a plate with two of its corners cut (tl the upper left, br the lower right) and an edge `e` wide */
+static void Rs_Cut(f32 x0, f32 y0, f32 x1, f32 y1, f32 tl, f32 br, u32 top, u32 low) {
+    Rs_Quad(x0 + tl, y0, x1, y0, x0, y0 + tl, x1, y0 + tl, top, top, top, top);
+    Rs_Quad(x0, y0 + tl, x1, y0 + tl, x0, y1 - br, x1, y1 - br, top, top, low, low);
+    Rs_Quad(x0, y1 - br, x1, y1 - br, x0, y1, x1 - br, y1, low, low, low, low);
+}
+static void Rs_Plate(f32 x0, f32 y0, f32 x1, f32 y1, f32 tl, f32 br, f32 e, u32 edge, u32 top, u32 low) {
+    Rs_Cut(x0, y0, x1, y1, tl, br, edge, edge);
+    Rs_Cut(x0 + e, y0 + e, x1 - e, y1 - e, tl - e * 0.4f, br - e * 0.4f, top, low);
+}
+static char *Rs_Why(s32 why, s32 n) { /* why a saved team is not for this select, or what the list refused */
+    static char line[64];
+    switch (why) {
+    case RS_ERR_FULL:
+        sprintf(line, L("Aqu\xc3\xad caben %d luchadores", "Only %d fighters here"), (int)PortRs_Max());
+        return line;
+    case RS_ERR_LOCKED: return L("Tiene un luchador bloqueado", "It has a locked fighter");
+    case RS_ERR_DP: return L("No alcanzan los DP", "Not enough DP");
+    case RS_ERR_SAME: return L("Repite un luchador", "It has a fighter twice");
+    case RS_ERR_FEW: return L("Le faltan luchadores: c\xc3\xa1rgalo y compl\xc3\xa9talo", "It needs more fighters: load it and complete it");
+    case ROSTER_NOTE_EMPTY: return L("Primero arma un equipo", "Make a team first");
+    case ROSTER_NOTE_NAME: return L("Ya tienes un equipo con ese nombre", "You already have a team with that name");
+    case ROSTER_NOTE_FILE: return L("No se pudo guardar el archivo", "The file could not be saved");
+    }
+    return "";
+}
+/* the fighters of a team side by side in x0..x0 + w */
+static void Rs_TeamRow(const RosterTeam *t, f32 x0, f32 y, f32 w, f32 h, s32 on, s32 dim) {
+    s32 k, places = t->n > 3 ? t->n : 3;
+    f32 gap = t->n > 3 ? 4.0f : 6.0f, fw = (w - gap * (f32)(places - 1)) / (f32)places, small = t->n > 3 ? 0.8f : 1.0f;
+
+    for (k = 0; k < t->n; k++) {
+        f32 x = x0 + (f32)k * (fw + gap);
+        u32 edge = on ? Ps_Rgba(0xFF, 0xD0, 0x68, 0x80) : Ps_Rgba(0x4D, 0x7F, 0xA3, 0x80), back = Ps_Rgba(0x1C, 0x3A, 0x54, 0x80);
+        Rs_Plate(x, y, x + fw, y + h, 3.0f, 7.0f, 1.6f, edge, back, back);
+        Rs_Face(t->m[k][0], x + 2.0f, y + 2.0f, x + fw - 2.0f, y + h - 2.0f, 2.0f, 7.0f, fw / h > 1.3f ? 152.0f : 124.0f, dim ? Ps_Tint(Ps_Rgba(0x58, 0x60, 0x70, 0xFF)) : PS_PLAIN, 0x80);
+        edge = on ? edge : Ps_Rgba(0x8F, 0xD0, 0xEE, 0x80);
+        Rs_Quad(x + 1.0f, y + 1.0f, x + 19.0f * small, y + 1.0f, x + 1.0f, y + 17.0f * small, x + 13.0f * small, y + 17.0f * small, edge, edge, edge, edge);
+        Cz_Text(0, RX(x + 8.0f * small), RY(y + 9.2f * small), 13.0f * small * sRsK, Rs_Num(k + 1), 0.0f, 1, RS_DARK, RS_DARK, Ps_Rgba(0xFF, 0xFF, 0xFF, 0x30), 0x80);
+    }
+}
+static void Rs_Dash(f32 x0, f32 y0, f32 x1, f32 y1, u32 c) {
+    f32 at;
+    for (at = x0; at < x1; at += 12.0f) {
+        f32 to = at + 7.0f < x1 ? at + 7.0f : x1;
+        Rs_Box(at, y0, to, y0 + 1.5f, c, c);
+        Rs_Box(at, y1 - 1.5f, to, y1, c, c);
+    }
+    for (at = y0; at < y1; at += 12.0f) {
+        f32 to = at + 7.0f < y1 ? at + 7.0f : y1;
+        Rs_Box(x0, at, x0 + 1.5f, to, c, c);
+        Rs_Box(x1 - 1.5f, at, x1, to, c, c);
+    }
+}
+static void Rs_Mine(s32 n, const RosterMine *m) {
+    s32 total = m->count + (m->count < ROSTER_TEAMS_MAX), page = m->pick / 6, pages = (total + 5) / 6, i;
+    char line[64];
+
+    Rs_Text(1, 558.0f, 258.5f, 23.0f, "\xe2\x98\x85", 0.0f, 1, RS_GOLD1, RS_GOLD2, 0x80);
+    Rs_Text(0, 576.0f, 259.0f, 24.0f, L("MIS EQUIPOS", "MY TEAMS"), 300.0f, 0, RS_GOLD1, RS_GOLD2, 0x80);
+    sprintf(line, L("%d / %d guardados", "%d / %d saved"), (int)m->count, ROSTER_TEAMS_MAX);
+    Rs_Text(0, 1285.0f, 259.0f, 15.5f, line, 240.0f, 2, RS_GREY, RS_GREY, 0x80);
+    Rs_Quad(548.0f, 277.0f, 1285.0f, 277.0f, 548.0f, 278.6f, 1285.0f, 278.6f, Ps_Rgba(0xE8, 0xB0, 0x48, 0x74), Ps_Rgba(0xE8, 0xB0, 0x48, 0x08), Ps_Rgba(0xE8, 0xB0, 0x48, 0x74), Ps_Rgba(0xE8, 0xB0, 0x48, 0x08));
+    sRsNoHot = m->mode != ROSTER_MINE_LIST;
+    for (i = page * 6; i < total && i < page * 6 + 6; i++) {
+        f32 x = 548.0f + (f32)(i & 1) * 377.0f, y = 292.0f + (f32)(i % 6 / 2) * 131.0f, w = 360.0f, h = 122.0f;
+        s32 on = i == m->pick, why;
+        const RosterTeam *t = &m->team[i];
+        u32 c;
+
+        Rs_Hot(x, y, x + w, y + h, RS_L_CARD, i);
+        if (on) Cz_Nine(TBO_CZ_BOX, RX(x - 5.0f), RY(y - 5.0f), RX(x + w + 5.0f), RY(y + h + 5.0f), 12.0f * sRsK, Ps_Tint(Ps_Rgba(0xFF, 0xC4, 0x50, 0xFF)), 0x24 + (s32)(0x18 * Rs_Wave(1.8f)));
+        if (i == m->count) { /* the team on the screen, to be saved */
+            c = on ? Ps_Rgba(0xFF, 0xD0, 0x68, 0x80) : Ps_Rgba(0x96, 0xB4, 0xCD, 0x60);
+            Rs_Box(x, y, x + w, y + h, Ps_Rgba(0x0C, 0x18, 0x26, on ? 0x78 : 0x48), Ps_Rgba(0x0C, 0x18, 0x26, on ? 0x78 : 0x48));
+            Rs_Dash(x, y, x + w, y + h, c);
+            c = m->now.n > 0 ? on ? RS_GOLD1 : RS_WHITE : RS_GREY;
+            Rs_Box(x + w * 0.5f - 11.0f, y + 42.5f, x + w * 0.5f + 11.0f, y + 47.5f, c, c);
+            Rs_Box(x + w * 0.5f - 2.5f, y + 34.0f, x + w * 0.5f + 2.5f, y + 56.0f, c, c);
+            Rs_Text(0, x + w * 0.5f, y + 84.0f, 17.0f, m->now.n > 0 ? L("Guardar el equipo actual", "Save the current team") : L("Arma un equipo para guardarlo", "Make a team to save it"), 330.0f, 1, c, c, 0x80);
+            continue;
+        }
+        why = m->why[i];
+        if (on) Rs_Plate(x, y, x + w, y + h, 10.0f, 12.0f, 2.2f, Ps_Rgba(0xFF, 0xD0, 0x68, 0x80), Ps_Rgba(0x3B, 0x32, 0x16, 0x80), Ps_Rgba(0x1C, 0x24, 0x30, 0x80));
+        else Rs_Plate(x, y, x + w, y + h, 10.0f, 12.0f, 1.4f, Ps_Rgba(0x38, 0x60, 0x7E, 0x80), Ps_Rgba(0x17, 0x29, 0x3C, 0x80), Ps_Rgba(0x0F, 0x1C, 0x2A, 0x80));
+        { /* its name's band */
+            u32 a = on ? Ps_Rgba(0xF0, 0xBC, 0x50, 0x80) : Ps_Rgba(0x1F, 0x4A, 0x68, 0x80), b = on ? Ps_Rgba(0xB6, 0x7D, 0x1C, 0x80) : Ps_Rgba(0x15, 0x2C, 0x40, 0x80);
+            f32 e = on ? 2.2f : 1.4f;
+            Rs_Quad(x + 9.0f, y + e, x + w - e, y + e, x + e, y + 10.0f, x + w - e, y + 10.0f, a, b, a, b);
+            Rs_Quad(x + e, y + 10.0f, x + w - e, y + 10.0f, x + e, y + 31.0f, x + w - e, y + 31.0f, a, b, a, b);
+        }
+        c = on ? RS_DARK : why ? RS_GREY : RS_WHITE;
+        Cz_Text(0, RX(x + 14.0f), RY(y + 16.5f), 18.5f * sRsK, (char *)t->name, (why ? 150.0f : 330.0f) * sRsK, 0, c, c, on ? Ps_Rgba(0xFF, 0xF0, 0xC0, 0x30) : Ps_Rgba(0x06, 0x0E, 0x18, 0x80), 0x80);
+        if (why) { /* (not for this select) */
+            c = on ? Cz_C(0x60, 0x06, 0x0A) : RS_REDC; /* (bold, and no edge on the gold: it was not to be read) */
+            Cz_Text(0, RX(x + w - 12.0f), RY(y + 16.5f), 14.0f * sRsK, Rs_Why(why, n), 186.0f * sRsK, 2, c, c, on ? Ps_Rgba(0x60, 0x06, 0x0A, 0x00) : Ps_Rgba(0x06, 0x0E, 0x18, 0x80), 0x80);
+        }
+        Rs_TeamRow(t, x + 12.0f, y + 40.0f, w - 24.0f, 72.0f, on, why != 0);
+    }
+    if (pages > 1) {
+        u32 c = RS_WHITE;
+        sprintf(line, "%d/%d", (int)(page + 1), (int)pages);
+        Rs_Text(0, 908.0f, 692.0f, 16.0f, line, 0.0f, 1, c, c, 0x80);
+        Rs_Quad(876.0f, 692.0f, 885.0f, 686.0f, 876.0f, 692.0f, 885.0f, 698.0f, c, c, c, c);
+        Rs_Quad(931.0f, 686.0f, 940.0f, 692.0f, 931.0f, 698.0f, 940.0f, 692.0f, c, c, c, c);
+        Rs_Hot(866.0f, 680.0f, 893.0f, 704.0f, RS_M_PAGE, 0);
+        Rs_Hot(923.0f, 680.0f, 950.0f, 704.0f, RS_M_PAGE, 1);
+    }
+    sRsNoHot = 1;
+}
+/* the windows of the list: a name being typed, "delete it?", and a refusal */
+static void Rs_MineOver(const RosterMine *m) {
+    static const char *const keys[3] = {"ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "0123456789-.&!"};
+    f32 x = 402.0f, w = 540.0f, y = m->mode == ROSTER_MINE_NAME ? 158.0f : 236.0f, h = m->mode == ROSTER_MINE_NAME ? 418.0f : 262.0f, bx;
+    s32 k, since = Port_UiMs() - m->noteMs;
+
+    if (m->mode != ROSTER_MINE_LIST) {
+        const RosterTeam *t = m->mode == ROSTER_MINE_NAME && m->renames < 0 ? &m->now : &m->team[m->mode == ROSTER_MINE_NAME ? m->renames : m->pick];
+        u32 shade = Ps_Rgba(0x04, 0x08, 0x10, 0x54), key = Ps_Rgba(0x06, 0x0E, 0x18, 0x80);
+        char *ok = m->mode == ROSTER_MINE_NAME ? L("Guardar", "Save") : L("Borrar", "Delete"), *no = L("Cancelar", "Cancel");
+
+        Cz_Rect(-600.0f, 0.0f, sCzW + 600.0f, 1080.0f, shade, shade);
+        Cz_Nine(TBO_CZ_BOX, RX(x - 7.0f), RY(y - 7.0f), RX(x + w + 7.0f), RY(y + h + 7.0f), 20.0f * sRsK, Ps_Tint(Ps_Rgba(0x54, 0xD8, 0xFF, 0xFF)), 0x20);
+        Rs_Plate(x, y, x + w, y + h, 18.0f, 18.0f, 2.0f, Ps_Rgba(0x54, 0xD8, 0xFF, 0x80), Ps_Rgba(0x16, 0x29, 0x3C, 0x80), Ps_Rgba(0x0C, 0x17, 0x24, 0x80));
+        Rs_Text(1, x + 34.0f, y + 35.5f, 23.0f, "\xe2\x98\x85", 0.0f, 1, RS_GOLD1, RS_GOLD2, 0x80);
+        Rs_Text(0, x + 54.0f, y + 36.0f, 25.0f, m->mode == ROSTER_MINE_DELETE ? L("\xc2\xbf" "BORRAR ESTE EQUIPO?", "DELETE THIS TEAM?") : m->renames >= 0 ? L("CAMBIAR NOMBRE", "RENAME") : L("GUARDAR EQUIPO", "SAVE TEAM"), 460.0f, 0, RS_GOLD1, RS_GOLD2, 0x80);
+        Rs_Quad(x + 20.0f, y + 60.0f, x + w - 20.0f, y + 60.0f, x + 20.0f, y + 61.6f, x + w - 20.0f, y + 61.6f, Ps_Rgba(0xE8, 0xB0, 0x48, 0x74), Ps_Rgba(0xE8, 0xB0, 0x48, 0x08), Ps_Rgba(0xE8, 0xB0, 0x48, 0x74), Ps_Rgba(0xE8, 0xB0, 0x48, 0x08));
+        Rs_TeamRow(t, x + 27.0f, y + 76.0f, w - 54.0f, 92.0f, 0, 0);
+        sRsNoHot = 0;
+        if (m->mode == ROSTER_MINE_DELETE) {
+            Rs_Text(0, x + w * 0.5f, y + 191.0f, 20.0f, (char *)t->name, 480.0f, 1, RS_WHITE, RS_WHITE, 0x80);
+        } else {
+            char dflt[ROSTER_TEAM_NAME + 4];
+            s32 a = 0x30 + (s32)(0x50 * Rs_Wave(1.1f));
+            f32 tx = x + 42.0f, ky = y + 246.0f;
+            Rs_Text(1, x + 28.0f, y + 184.0f, 15.0f, L("Nombre", "Name"), 200.0f, 0, RS_GREY, RS_GREY, 0x80);
+            if (m->twin >= 0) Rs_Text(1, x + w - 28.0f, y + 184.0f, 14.0f, m->renames >= 0 ? Rs_Why(ROSTER_NOTE_NAME, 0) : L("Ya existe: se reemplaza", "It exists: it is replaced"), 360.0f, 2, RS_GOLD1, RS_GOLD1, 0x80);
+            Rs_Plate(x + 27.0f, y + 196.0f, x + w - 27.0f, y + 235.0f, 5.0f, 5.0f, 1.8f, Ps_Rgba(0x54, 0xD8, 0xFF, 0x80), Ps_Rgba(0x07, 0x10, 0x1A, 0x80), Ps_Rgba(0x07, 0x10, 0x1A, 0x80));
+            if (m->text[0] != 0) {
+                tx += Rs_Text(0, tx, y + 216.0f, 21.0f, (char *)m->text, 440.0f, 0, RS_WHITE, RS_WHITE, 0x80);
+            } else {
+                Ps_Copy(dflt, L("Escribe un nombre", "Type a name"), sizeof(dflt));
+                Rs_Text(1, tx + 8.0f, y + 216.0f, 17.0f, dflt, 440.0f, 0, RS_GREY, RS_GREY, 0x60);
+            }
+            Rs_Box(tx + 3.0f, y + 206.0f, tx + 5.0f, y + 226.0f, Ps_Rgba(0x8C, 0xE8, 0xFF, a), Ps_Rgba(0x8C, 0xE8, 0xFF, a));
+            for (k = 0; k < 42; k++) { /* the letters, for a controller and the mouse */
+                s32 col = k % 14, row = k / 14, on = m->kx == col && m->ky == row, word = col == 13 && row < 2;
+                f32 kx = x + 27.0f + (f32)col * 34.7f, kt = ky + (f32)row * 28.0f;
+                u32 c = on ? RS_DARK : RS_WHITE;
+                char one[2];
+                one[0] = word ? 0 : keys[row][col];
+                one[1] = 0;
+                Rs_Cut(kx, kt, kx + 32.4f, kt + 25.0f, 3.0f, 3.0f, on ? Ps_Rgba(0xFF, 0xD0, 0x68, 0x80) : Ps_Rgba(0x2C, 0x46, 0x5E, 0x80), on ? Ps_Rgba(0xE0, 0xA4, 0x38, 0x80) : Ps_Rgba(0x20, 0x34, 0x48, 0x80));
+                Cz_Text(0, RX(kx + 16.2f), RY(kt + 12.6f), (word ? 9.0f : 15.5f) * sRsK, !word ? one : row ? L("ESPACIO", "SPACE") : L("BORRAR", "ERASE"), 30.0f * sRsK, 1, c, c, on ? Ps_Rgba(0xFF, 0xF0, 0xC0, 0x40) : key, 0x80);
+                Rs_Hot(kx, kt, kx + 32.4f, kt + 25.0f, RS_L_KEY, k);
+            }
+            Rs_Text(1, x + 28.0f, y + 346.0f, 14.0f, L("Tambi\xc3\xa9n se guardan el traje y los objetos de cada luchador.", "Each fighter's costume and items are saved too."), 484.0f, 0, RS_GREY, RS_GREY, 0x80);
+        }
+        { /* its two buttons */
+            s32 b = m->mode == ROSTER_MINE_NAME ? CZ_B_START : CZ_B_CROSS;
+            f32 w0, w1, by = y + h - 34.0f;
+            sCzBtnDry = 1;
+            w0 = Cz_Btn(b, 0.0f, 0.0f, 26.0f * sRsK) / sRsK + 7.0f + Rs_TextW(0, ok, 19.0f);
+            w1 = Cz_Btn(CZ_B_CIRCLE, 0.0f, 0.0f, 26.0f * sRsK) / sRsK + 7.0f + Rs_TextW(0, no, 19.0f);
+            sCzBtnDry = 0;
+            bx = x + (w - w0 - w1 - 32.0f) * 0.5f;
+            Rs_Hot(bx - 6.0f, by - 17.0f, bx + w0 + 6.0f, by + 17.0f, RS_L_BUTTON, b == CZ_B_START ? 0x08 : 0x4000);
+            Rs_Text(0, bx + Cz_Btn(b, RX(bx), RY(by), 26.0f * sRsK) / sRsK + 7.0f, by + 0.5f, 19.0f, ok, 0.0f, 0, RS_GOLD1, RS_GOLD1, 0x80);
+            bx += w0 + 32.0f;
+            Rs_Hot(bx - 6.0f, by - 17.0f, bx + w1 + 6.0f, by + 17.0f, RS_L_BUTTON, 0x2000);
+            Rs_Text(0, bx + Cz_Btn(CZ_B_CIRCLE, RX(bx), RY(by), 26.0f * sRsK) / sRsK + 7.0f, by + 0.5f, 19.0f, no, 0.0f, 0, RS_WHITE, RS_WHITE, 0x80);
+        }
+        sRsNoHot = 1;
+    }
+    if (m->note != 0 && since >= 0 && since < 2600 && !(m->mode == ROSTER_MINE_NAME && m->note == ROSTER_NOTE_NAME)) {
+        char *why = Rs_Why(m->note, 0);
+        s32 a = since < 2200 ? 0x80 : (2600 - since) * 0x80 / 400;
+        s32 list = m->mode == ROSTER_MINE_LIST; /* (between the title and the count: nothing under it) */
+        f32 mid = list ? 950.0f : 672.0f, size = list ? 15.5f : 17.0f, nw = Rs_TextW(1, why, size) + (list ? 28.0f : 44.0f), at = list ? 257.0f : 610.0f;
+        Cz_Nine(TBO_CZ_BOX, RX(mid - nw * 0.5f), RY(at - 15.0f), RX(mid + nw * 0.5f), RY(at + 15.0f), 10.0f * sRsK, Ps_Tint(Ps_Rgba(0x70, 0x18, 0x28, 0xFF)), a);
+        Rs_Text(1, mid, at, size, why, 600.0f, 1, RS_WHITE, RS_WHITE, a);
+    }
+}
+
 /* ---------------------------------------------------------------- the foot */
 static f32 sRsFootX;
 static s32 sRsFootDry;
@@ -768,15 +989,35 @@ static void Rs_Key(s32 b, char *s, s32 gold) { /* b: CZ_B_*; -1 L1 / R1 */
     }
     sRsFootX = x + Rs_TextW(1, s, 16.5f) + 15.0f;
 }
+static void Rs_FootMine(const RosterMine *m) { /* (v55) */
+    s32 save = m->pick >= m->count;
+    if (m->mode != ROSTER_MINE_LIST) return; /* (the window has its own) */
+    Rs_Key(CZ_B_DPAD, L("Elegir", "Choose"), 0);
+    if (save) {
+        Rs_Key(CZ_B_CROSS, L("Guardar", "Save"), 1);
+    } else {
+        Rs_Key(CZ_B_CROSS, L("Usar", "Use"), 0);
+        Rs_Key(CZ_B_SQUARE, L("Cambiar nombre", "Rename"), 0);
+        Rs_Key(CZ_B_TRIANGLE, L("Borrar", "Delete"), 0);
+    }
+    Rs_Key(CZ_B_CIRCLE, L("Volver", "Back"), 0);
+    if (!save) Rs_Key(CZ_B_START, L("Usar y finalizar", "Use and finish"), 1);
+}
 static void Rs_Foot(s32 n) {
     RsSide *s = &gRoster.side[n];
+    const RosterMine *mine = Port_RosterMine(n);
     s32 pass;
     f32 w = 0.0f;
 
     for (pass = 0; pass < 2; pass++) { /* (measured, then drawn against the right side) */
         sRsFootDry = pass == 0;
         sRsFootX = pass == 0 ? 0.0f : 1322.0f - w;
-        if (pass == 1) Rs_Long(TBO_RS_FOOT, sRsFootX - 26.0f, 705.5f, w + 40.0f, 37.0f, 40.0f, 18.0f, 0x80);
+        if (pass == 1 && w > 0.0f) Rs_Long(TBO_RS_FOOT, sRsFootX - 26.0f, 705.5f, w + 40.0f, 37.0f, 40.0f, 18.0f, 0x80);
+        if (mine != NULL) {
+            Rs_FootMine(mine);
+            if (pass == 0) w = sRsFootX;
+            continue;
+        }
         switch (s->phase) {
         case RS_BOX:
             Rs_Key(CZ_B_CROSS, L("Escribir", "Type"), 0);
@@ -819,6 +1060,7 @@ static void Rs_Foot(s32 n) {
 
 void PortRs_Draw(void) {
     s32 n = PortRs_Shown();
+    const RosterMine *mine = Port_RosterMine(n);
 
     sRsA.last = Port_UiMs();
     Sel_Begin();
@@ -836,12 +1078,17 @@ void PortRs_Draw(void) {
         Rs_Quad(571.0f, -200.0f, 2400.0f, -200.0f, 432.0f, 960.0f, 2400.0f, 960.0f, a, a, b, b); /* (its edge under the frame) */
     }
     Port_RosterHotClear(n);
+    sRsNoHot = mine != NULL;
     Rs_Own(n);
     Rs_Panels(n ^ 1);
     Rs_Rival(n ^ 1);
     Rs_Middle();
-    Rs_Roster(n);
+    if (mine != NULL) Rs_Mine(n, mine);
+    else Rs_Roster(n);
+    sRsNoHot = 0;
     Rs_Foot(n);
+    if (mine != NULL) Rs_MineOver(mine);
+    sRsNoHot = 0;
     { /* the pointer (the system's is hidden over the game) */
         int x, y, c, w;
         sMxMouse = PortMenu_Mouse(&x, &y, &c, &w);

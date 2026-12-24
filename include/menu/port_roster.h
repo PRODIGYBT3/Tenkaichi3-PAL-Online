@@ -41,6 +41,9 @@
 #define RS_L_PICK 0x100  /* a fighter of its list: which */
 #define RS_L_KEY 0x101   /* a letter: across + 14 x down */
 #define RS_L_BUTTON 0x102 /* a button of the pad, as the foot shows it: its bit in the report's two bytes */
+/* (v55) the saved teams (port/src/gs/roster_teams.c), this computer's own too */
+#define RS_L_CARD 0x103  /* a team of the list: which */
+#define RS_L_MINE 0x104  /* "Mis equipos" */
 
 /* why a fighter was refused */
 #define RS_ERR_SAME 1   /* another form of it is in the team */
@@ -90,6 +93,9 @@ s32 PortRs_Colors(s32 n);
 s32 PortRs_Seconds(void);
 s32 PortRs_Total(s32 n);          /* the fighters there are, every form counted */
 s32 PortRs_Searching(s32 n);
+s32 PortRs_See(s32 n, s32 *out);  /* (v55) what roster_teams.c looks at */
+s32 PortRs_SeeTeam(s32 n, s32 *out);
+s32 PortRs_CheckTeam(s32 n, s32 *team, s32 count);
 void PortRs_Draw(void);
 s32 PortRs_Find(s32 n, const char *text, s32 *codes, s32 *charas, s32 max);
 

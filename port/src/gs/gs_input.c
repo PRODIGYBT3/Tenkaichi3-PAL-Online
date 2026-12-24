@@ -545,7 +545,7 @@ static unsigned script_buttons(int which) {
     static const struct { const char *name; unsigned bit; } names[] = {
         {"start", B_START}, {"select", B_SELECT}, {"up", B_UP}, {"down", B_DOWN}, {"left", B_LEFT}, {"right", B_RIGHT},
         {"cross", B_CROSS}, {"circle", B_CIRCLE}, {"square", B_SQUARE}, {"triangle", B_TRIANGLE}, {"l1", B_L1}, {"r1", B_R1},
-        {"l2", B_L2}, {"r2", B_R2},
+        {"l2", B_L2}, {"r2", B_R2}, {"l3", B_L3}, {"r3", B_R3},
     };
     static struct { unsigned frame, end, bit; } ev[2][256];
     static int count[2] = {-1, -1};

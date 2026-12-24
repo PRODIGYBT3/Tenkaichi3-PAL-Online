@@ -36,7 +36,7 @@ antiguos.
 - Menús en línea nuevos, en español, inglés y portugués, con varios estilos.
 - Salas con código, equipos, torneos, repeticiones, amigos y partida rápida.
 - **Clasificatorias** al mejor de tres con puntos (el servicio está en [`port/ranked`](port/ranked)).
-- Selección de personaje nueva, con buscador.
+- Selección de personaje nueva, con buscador y **equipos guardados** (L3): hasta diez, con sus formas, trajes y objetos.
 - Tu propia música y texturas de PCSX2 o Dolphin.
 
 Para jugar en línea, todos necesitan la misma versión.

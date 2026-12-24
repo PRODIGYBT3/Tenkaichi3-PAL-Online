@@ -887,7 +887,7 @@ static int user_file(const char *rel) {
         "screenshots/", "replays/", "shots/",
     };
     static const char *const files[] = {
-        "bt3_settings.txt", "bt3_account.txt", "bt3_rewards.txt", "bt3_mods.txt", "bt3_pipelines.txt", "online_name.txt", "zdump.bin", "a11y_log.txt", "a11y_untranslated.txt",
+        "bt3_settings.txt", "bt3_account.txt", "bt3_rewards.txt", "bt3_teams.txt", "bt3_mods.txt", "bt3_pipelines.txt", "online_name.txt", "zdump.bin", "a11y_log.txt", "a11y_untranslated.txt",
         "prism.dll", "libprism.so", /* the screen reader's library, placed there by the player */
     };
     static const char *const own[] = {"textures/", "songs/", "stages/"}; /* packs, added songs and stages */

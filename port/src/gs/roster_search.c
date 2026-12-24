@@ -18,6 +18,7 @@
 #include <SDL3/SDL.h>
 #include <string.h>
 #include "roster_search.h"
+#include "roster_teams.h"
 
 int PortRs_Searching(int side);
 int PortRs_Open(void);
@@ -34,7 +35,7 @@ static int sSide = -1, sSend, sSendA, sSendB, sWait;
 static unsigned sWas = 0xFFFFFFFFu, sHeldFor;
 
 /* ---- the mouse */
-enum { M_PAGE = 0xA6, L_PICK = 0x100, L_KEY = 0x101, L_BUTTON = 0x102, B_CIRCLE = 0x2000, HOTS = 96, QUEUE = 4, SAY = 6, GAP = 5 };
+enum { M_PAGE = 0xA6, L_PICK = 0x100, L_KEY = 0x101, L_BUTTON = 0x102, L_CARD = 0x103, L_MINE = 0x104, B_CIRCLE = 0x2000, HOTS = 96, QUEUE = 4, SAY = 6, GAP = 5 };
 static struct { int r[4], what, which; } sHot[HOTS];
 static int sHots, sHotSide = -1;
 static Uint64 sHotAt;
@@ -60,7 +61,7 @@ int Port_RosterHot(int x0, int y0, int x1, int y1, int what, int which) {
 }
 
 /* What the mouse did since the last report: 0 nothing, else 1 and what. */
-static int clicked(int side, int *what, int *which) {
+int Port_RosterClicked(int side, int *what, int *which) {
     int x, y, c, w, b, i, hit = 0;
     PortMenu_Mouse(&x, &y, &c, &w);
     b = PortMenu_MouseBack();
@@ -88,7 +89,15 @@ static void say(int side, unsigned char *data) {
     int what, which;
     data[16] = data[17] = 0; /* (a controller's pressure, which is not for these two any more) */
     if (side != sHotSide) return; /* (two players on this computer: the mouse is of the one who is choosing) */
-    if (clicked(side, &what, &which) && sQueued < QUEUE && what != L_PICK && what != L_KEY) {
+    if (!Port_RosterClicked(side, &what, &which)) {
+        what = L_PICK;
+    }
+    if (what == L_MINE) { /* (v55: the saved teams, this computer's own) */
+        sQueued = sSay = 0;
+        Port_RosterTeamsOpen(side);
+        return;
+    }
+    if (sQueued < QUEUE && what != L_PICK && what != L_KEY && what != L_CARD) {
         sQueue[sQueued].what = what;
         sQueue[sQueued++].which = which;
     }
@@ -150,7 +159,9 @@ void Port_RosterPad(int side, unsigned char *data) {
             sSide = -1;
             sSend = sWait = 0;
         }
-        if (side >= 0 && PortRs_Open()) {
+        if (!PortRs_Open()) {
+            Port_RosterTeamsShut();
+        } else if (side >= 0 && (sQueued > 0 || !Port_RosterTeamsPad(side, data))) { /* (v55: the saved teams have the pad while they are up) */
             say(side, data);
         }
         return;
@@ -189,7 +200,7 @@ void Port_RosterPad(int side, unsigned char *data) {
         sHeldFor = 0;
     }
     sWas = held;
-    if (clicked(side, &what, &which)) { /* (v49) */
+    if (Port_RosterClicked(side, &what, &which)) { /* (v49) */
         if (what == L_BUTTON) {
             hit |= (unsigned)which;
         } else if (what == L_KEY) {

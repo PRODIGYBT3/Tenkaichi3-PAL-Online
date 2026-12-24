@@ -16,6 +16,8 @@
 
 extern int Port_NetRoster(void), Port_NetActive(void), Port_NetTeam(void), Port_NetThree(void), Port_NetRanked(void), Port_NetSeries(void);
 extern s32 ChrTbl_WrapCostume(s32 chara, s32 *costume);
+extern s32 ChrTbl_GetCost(s32 chara);
+extern s32 ChrTbl_IsRelated(s32 a, s32 b);
 extern s32 ChrGrid_IsSelectable(TsCell *cells, s32 index);
 extern s32 ItemPanel_Input(s32 side, s32 pad);
 extern void ItemPanel_SetChara(s32 side, s32 chara, s32 slot, s32 set, s32 fromRec);
@@ -441,6 +443,88 @@ void PortRs_Tick(void) {
 }
 
 s32 PortRs_Searching(s32 n) { return gRoster.on && n >= 0 && n < 2 && gRoster.side[n].phase == RS_SEARCH; }
+
+/* (v55) The saved teams (port/src/gs/roster_teams.c) look at the select with these and change nothing: what they do goes in
+   as the pad's presses and the mouse's orders. The phase, the cell, form, costume and item set under the cursor, how many are
+   in, a place being changed, the order being heard, the refusal's time, the most and the fewest fighters. 0: no teams here. */
+s32 PortRs_See(s32 n, s32 *out) {
+    RsSide *s = &gRoster.side[n];
+
+    if (!gRoster.on || !gRoster.team || gTeamSel == NULL || Port_NetTeam()) { /* (a duel, or one fighter for each player) */
+        return 0;
+    }
+    out[0] = s->phase;
+    out[1] = s->cell;
+    out[2] = s->form;
+    out[3] = s->color;
+    out[4] = s->plate;
+    out[5] = PortRs_Count(n);
+    out[6] = s->replace;
+    out[7] = s->heard;
+    out[8] = s->errT;
+    out[9] = PortRs_Max();
+    out[10] = PortRs_Min();
+    return 1;
+}
+/* The team as it is: each fighter's id, cell, form, costume and item set. */
+s32 PortRs_SeeTeam(s32 n, s32 *out) {
+    s32 k, count = PortRs_Count(n);
+
+    for (k = 0; k < count; k++, out += 5) {
+        TsMember *m = PortRs_Member(n, k);
+        s32 code = m->col + m->row * TS_COLS, custom = RS_CUSTOM + m->customCol + m->customRow * TS_COLS;
+        out[0] = m->chara;
+        out[1] = Rs_CellChara(n, code, m->form) != m->chara && Rs_CellChara(n, custom, m->form) == m->chara ? custom : code;
+        out[2] = m->form;
+        out[3] = m->color;
+        out[4] = m->plate;
+    }
+    return count;
+}
+/* Whether this select takes that team (RS_ERR_ why not); a cell, a costume or an item set that is not so here is put right. */
+s32 PortRs_CheckTeam(s32 n, s32 *team, s32 count) {
+    s32 k, i, f, cost = 0, dp = gTeamSel->battleType == 2;
+
+    if (count > PortRs_Max()) {
+        return RS_ERR_FULL;
+    }
+    for (k = 0; k < count; k++, team += 5) {
+        s32 colors, found = Rs_CellChara(n, team[1], team[2]) == team[0];
+        TsCell *c = PortRs_Cell(n, team[1]);
+        if (found && team[2] != 0 && (c->formCount <= 1 || team[2] >= c->formCount)) {
+            team[2] = 0;
+        }
+        for (i = 0; !found && team[1] < RS_CUSTOM && i < Rs_Master(n); i++) {
+            c = &Rs_Cells(n)[i];
+            for (f = 0; !found && f < (c->formCount > 1 ? c->formCount : 1); f++) {
+                if (Rs_CellChara(n, i, f) == team[0]) {
+                    team[1] = i;
+                    team[2] = f;
+                    found = 1;
+                }
+            }
+        }
+        if (!found) {
+            return RS_ERR_LOCKED;
+        }
+        for (i = 1; i <= k; i++) { /* (a file changed by hand: the select refuses the same person twice) */
+            if (ChrTbl_IsRelated(team[0], team[-5 * i])) {
+                return RS_ERR_SAME;
+            }
+        }
+        colors = ChrTbl_WrapCostume(team[0], NULL);
+        if (team[3] >= colors) {
+            team[3] = 0;
+        }
+        if (dp) {
+            team[4] = 0;
+            cost += ChrTbl_GetCost(team[0]);
+        } else if (team[1] >= RS_CUSTOM && team[4] > 1) {
+            team[4] = 1;
+        }
+    }
+    return dp && cost > gTeamSel->dpMax ? RS_ERR_DP : 0;
+}
 
 /* off line: the side a controller chooses for, if it is choosing; -1 none */
 s32 PortRs_PadSide(s32 pad) {
