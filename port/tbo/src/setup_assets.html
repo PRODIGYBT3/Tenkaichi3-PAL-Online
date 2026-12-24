@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- The setup window's side (port/tbo/ui/st_side.png, v54.2), behind the logo: night, blue lightning on the left and red on
+     the right, after the project owner's mock-up of this window. Drawn by code:
+       msedge --headless=new --window-size=640,1500 --screenshot=<st_side.png> setup_assets.html -->
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#04060d;overflow:hidden}canvas{display:block}</style>
+<canvas id="c" width="640" height="1500"></canvas>
+<script>
+const g = document.getElementById("c").getContext("2d"), W = 640, H = 1500, CX = 320, CY = 575;
+const glow = (x, y, r, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, a); q.addColorStop(1, a.replace(/[\d.]+\)$/, "0)")); g.fillStyle = q; g.fillRect(0, 0, W, H); };
+let q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, "#070a12"); q.addColorStop(.4, "#080b16"); q.addColorStop(1, "#06080e"); g.fillStyle = q; g.fillRect(0, 0, W, H);
+g.globalCompositeOperation = "screen";
+glow(40, CY, 420, "rgba(20,100,255,.30)"); glow(610, CY - 40, 420, "rgba(255,30,80,.28)"); glow(120, CY + 330, 330, "rgba(20,90,230,.16)"); glow(560, CY - 360, 300, "rgba(230,20,70,.16)");
+let s = 23; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff, (s >> 8) / 0x7fffff);
+const bolt = (x, y, x2, y2, col, k) => {
+  let p = [[x, y], [x2, y2]], d = Math.hypot(x2 - x, y2 - y) * .22;
+  for (let n = 0; n < 6; n++, d *= .52) { const o = [p[0]]; for (let i = 1; i < p.length; i++) { const A = p[i - 1], B = p[i]; o.push([(A[0] + B[0]) / 2 + (rnd() - .5) * d, (A[1] + B[1]) / 2 + (rnd() - .5) * d], B); } p = o; }
+  for (const [w, al, bl] of [[20, .12, 14], [6, .30, 5], [1.7, .8, .4]]) { g.filter = `blur(${bl}px)`; g.globalAlpha = al * k; g.strokeStyle = bl > 1 ? col : (col == "#2a8cff" ? "#9fd0ff" : "#ff9ab4"); g.lineWidth = w; g.beginPath(); p.forEach((v, i) => i ? g.lineTo(...v) : g.moveTo(...v)); g.stroke(); }
+  g.filter = "none"; g.globalAlpha = 1;
+  if (k > .45) for (let i = 0; i < 2; i++) { const v = p[6 + Math.floor(rnd() * 46)]; bolt(v[0], v[1], v[0] + (x2 > x ? 1 : -1) * (20 + rnd() * 90) * -1, v[1] + (rnd() - .4) * 170, col, k * .45); }
+};
+const B = "#2a8cff", R = "#ff2f5a";
+bolt(130, 330, -10, 170, B, .8); bolt(70, 430, -10, 360, B, .7); bolt(60, 740, -10, 860, B, .8); bolt(150, 850, 30, 1010, B, .7); bolt(240, 900, 200, 1040, B, .4);
+bolt(500, 320, 650, 120, R, .85); bolt(560, 400, 650, 330, R, .7); bolt(590, 700, 650, 820, R, .8); bolt(500, 850, 600, 1010, R, .6); bolt(420, 300, 470, 190, R, .4);
+for (let i = 0; i < 130; i++) { const x = rnd() * W, y = rnd() * H, r = .5 + rnd() * 1.4; g.globalAlpha = .10 + rnd() * .5; g.fillStyle = x < 320 ? "#bfe0ff" : "#ffc4d0"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+q = g.createLinearGradient(0, 1000, 0, 1240); q.addColorStop(0, "rgba(7,10,16,0)"); q.addColorStop(1, "rgba(7,10,16,.85)"); g.fillStyle = q; g.fillRect(0, 1000, W, 500);
+const d = g.getImageData(0, 0, W, H); // a little grain against banding
+for (let i = 0; i < d.data.length; i += 4) { const n = Math.floor(rnd() * 5) - 2; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; }
+g.putImageData(d, 0, 0);
+</script>

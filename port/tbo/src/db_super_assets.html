@@ -1,0 +1,87 @@
+<!DOCTYPE html><html><body><pre id="o"></pre><script>
+const load = (f) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = f; });
+const out = {};
+const cv = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+// part of a picture, with boxes of it filled, row by row, from one clean column of its own
+function piece(img, x0, y0, x1, y1, fills) {
+  const c = cv(x1 - x0, y1 - y0), g = c.getContext("2d");
+  g.drawImage(img, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+  const W = x1 - x0, H = y1 - y0;
+  for (const [fx0, fy0, fx1, fy1] of fills) {
+    const d = g.getImageData(0, 0, W, H), p = d.data;
+    for (let y = fy0; y < fy1; y++) {
+      const a = (y * W + (fx0 - 1)) * 4, b = (y * W + fx1) * 4;
+      for (let x = fx0; x < fx1; x++) {
+        const t = (x - fx0 + 1) / (fx1 - fx0 + 1), o = (y * W + x) * 4;
+        for (let k = 0; k < 4; k++) p[o + k] = p[a + k] * (1 - t) + p[b + k] * t;
+      }
+    }
+    g.putImageData(d, 0, 0);
+  }
+  return c;
+}
+// ---- the PlayStation buttons, after the player's picture: a dark round face, a light rim, the mark in its colour
+function face(sym, col, glow) {
+  const S = 256, c = cv(S, S), g = c.getContext("2d"), r = 104, cx = 128, cy = 124;
+  g.save(); g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = 14; g.shadowOffsetY = 6;
+  g.beginPath(); g.arc(cx, cy, r + 10, 0, Math.PI * 2); g.fillStyle = "#0b1a2e"; g.fill(); g.restore();
+  let gr = g.createLinearGradient(0, cy - r - 10, 0, cy + r + 10); gr.addColorStop(0, "#f2f7ff"); gr.addColorStop(0.5, glow); gr.addColorStop(1, "#1d3550");
+  g.beginPath(); g.arc(cx, cy, r + 9, 0, Math.PI * 2); g.lineWidth = 10; g.strokeStyle = gr; g.stroke();
+  g.beginPath(); g.arc(cx, cy, r + 2, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = "#071222"; g.stroke();
+  gr = g.createRadialGradient(cx - 30, cy - 40, 10, cx, cy, r); gr.addColorStop(0, "#2e4f78"); gr.addColorStop(1, "#0e1f38");
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = gr; g.fill();
+  g.beginPath(); g.ellipse(cx, cy - r * 0.55, r * 0.75, r * 0.32, 0, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,0.08)"; g.fill();
+  g.lineCap = "round"; g.lineJoin = "round";
+  const mark = (w, style) => {
+    g.lineWidth = w; g.strokeStyle = style; g.beginPath();
+    if (sym === "x") { const d = 46; g.moveTo(cx - d, cy - d); g.lineTo(cx + d, cy + d); g.moveTo(cx + d, cy - d); g.lineTo(cx - d, cy + d); }
+    else if (sym === "o") { g.arc(cx, cy, 50, 0, Math.PI * 2); }
+    else if (sym === "s") { g.rect(cx - 46, cy - 46, 92, 92); }
+    else { g.moveTo(cx, cy - 56); g.lineTo(cx + 56, cy + 40); g.lineTo(cx - 56, cy + 40); g.closePath(); }
+    g.stroke();
+  };
+  g.save(); g.shadowColor = col; g.shadowBlur = 22; mark(16, col); g.restore();
+  mark(9, "#ffffff"); mark(13, col); mark(6, "rgba(255,255,255,0.55)");
+  return c;
+}
+function dpad() {
+  const c = cv(422, 256), g = c.getContext("2d"), cx = 211, cy = 128, a = 42, l = 104;
+  const cross = () => { g.beginPath(); g.moveTo(cx - a, cy - l); g.lineTo(cx + a, cy - l); g.lineTo(cx + a, cy - a); g.lineTo(cx + l, cy - a); g.lineTo(cx + l, cy + a); g.lineTo(cx + a, cy + a); g.lineTo(cx + a, cy + l); g.lineTo(cx - a, cy + l); g.lineTo(cx - a, cy + a); g.lineTo(cx - l, cy + a); g.lineTo(cx - l, cy - a); g.lineTo(cx - a, cy - a); g.closePath(); };
+  g.save(); g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = 14; g.shadowOffsetY = 6; cross(); g.fillStyle = "#0b1a2e"; g.fill(); g.restore();
+  let gr = g.createLinearGradient(0, cy - l, 0, cy + l); gr.addColorStop(0, "#f2f7ff"); gr.addColorStop(0.5, "#8fb8e8"); gr.addColorStop(1, "#1d3550");
+  cross(); g.lineWidth = 10; g.strokeStyle = gr; g.lineJoin = "round"; g.stroke();
+  gr = g.createRadialGradient(cx - 30, cy - 40, 10, cx, cy, l); gr.addColorStop(0, "#2e4f78"); gr.addColorStop(1, "#0e1f38"); cross(); g.fillStyle = gr; g.fill();
+  const tri = (x, y, dx) => { g.beginPath(); g.moveTo(x + dx * 26, y); g.lineTo(x - dx * 14, y - 24); g.lineTo(x - dx * 14, y + 24); g.closePath(); g.fillStyle = "#cfe4ff"; g.save(); g.shadowColor = "#6fa8ff"; g.shadowBlur = 14; g.fill(); g.restore(); };
+  tri(cx - 70, cy, -1); tri(cx + 70, cy, 1);
+  g.beginPath(); g.moveTo(cx, cy - 92); g.lineTo(cx - 20, cy - 66); g.lineTo(cx + 20, cy - 66); g.closePath(); g.fillStyle = "rgba(207,228,255,0.45)"; g.fill();
+  g.beginPath(); g.moveTo(cx, cy + 92); g.lineTo(cx - 20, cy + 66); g.lineTo(cx + 20, cy + 66); g.closePath(); g.fill();
+  return c;
+}
+function start() {
+  const c = cv(289, 120), g = c.getContext("2d"), x = 10, y = 12, w = 269, h = 92, r = 46;
+  const pill = (k) => { g.beginPath(); g.moveTo(x + r - k, y - k); g.arcTo(x + w + k, y - k, x + w + k, y + h + k, r + k); g.arcTo(x + w + k, y + h + k, x - k, y + h + k, r + k); g.arcTo(x - k, y + h + k, x - k, y - k, r + k); g.arcTo(x - k, y - k, x + w + k, y - k, r + k); g.closePath(); };
+  g.save(); g.shadowColor = "rgba(0,0,0,0.55)"; g.shadowBlur = 10; g.shadowOffsetY = 4; pill(4); g.fillStyle = "#0b1a2e"; g.fill(); g.restore();
+  let gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "#f2f7ff"); gr.addColorStop(0.5, "#8fb8e8"); gr.addColorStop(1, "#1d3550");
+  pill(3); g.lineWidth = 7; g.strokeStyle = gr; g.stroke();
+  gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "#2e4f78"); gr.addColorStop(1, "#0e1f38"); pill(0); g.fillStyle = gr; g.fill();
+  g.font = "bold 50px Arial Black, Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffffff"; g.save(); g.shadowColor = "#6fa8ff"; g.shadowBlur = 10; g.fillText("START", x + w / 2, y + h / 2 + 2); g.restore();
+  return c;
+}
+(async () => {
+  out.btn_cross = face("x", "#6fb0ff", "#9cc8ff").toDataURL("image/png");
+  out.btn_circle = face("o", "#ff6f86", "#ffb0bd").toDataURL("image/png");
+  out.btn_square = face("s", "#e48cff", "#efc0ff").toDataURL("image/png");
+  out.btn_triangle = face("t", "#3fe6c4", "#a8f5e4").toDataURL("image/png");
+  out.btn_leftright = dpad().toDataURL("image/png");
+  out.btn_start = start().toDataURL("image/png");
+  const title = await load("c_title.png"), plate = await load("c_plate.png"), btns = await load("c_btns.png"), foot = await load("c_foot.png"), arc = await load("c_arc.png");
+  out.su_title = title.src ? piece(title, 0, 0, title.width, title.height, []).toDataURL("image/png") : "";
+  out.su_title_plain = piece(title, 0, 0, title.width, title.height, [[232, 108, 1046, 218, 220]]).toDataURL("image/png");
+  out.su_plate = piece(plate, 0, 0, plate.width, plate.height, [[150, 58, 445, 160, 640], [262, 203, 492, 248, 700]]).toDataURL("image/png");
+  out.su_btn = piece(btns, 78, 445, 470, 620, [[96, 56, 300, 120]]).toDataURL("image/png");
+  out.su_btn_sel = piece(btns, 0, 192, 547, 418, [[212, 76, 392, 146, 402]]).toDataURL("image/png");
+  out.su_box = piece(foot, 0, 0, 470, foot.height, [[36, 20, 432, 70, 36]]).toDataURL("image/png");
+  out.su_arc = piece(arc, 0, 0, arc.width, arc.height, []).toDataURL("image/png");
+  document.getElementById("o").textContent = JSON.stringify(out);
+})();
+</script></body></html>

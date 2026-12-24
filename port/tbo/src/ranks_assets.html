@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<!-- PAL port v54: the emblems of the eight ranks of the ranked battles, all drawn by this code: 8 cells of 256 in a row,
+     Bronce, Plata, Oro, Platino, Diamante, Maestro, Gran Maestro, Leyenda. A hexagonal crest each (never a round medal:
+     the profile's local rank is one), told apart by its metal and by its sign. Rendered on a transparent page into
+     port/tbo/ui/rk_emblems.png by render_ranks.ps1. -->
+<style>html, body { margin: 0; background: transparent; overflow: hidden; } svg { display: block; }</style></head>
+<body><div id="root"></div>
+<script>
+"use strict";
+const R = [ // light, middle, dark, the sign's
+  ["#f3b98a", "#b8703a", "#5e2f12", "#ffe3c8"], ["#ffffff", "#aab6c6", "#566274", "#ffffff"], ["#fff2b0", "#e8a92c", "#8a5208", "#fff8d8"],
+  ["#e4fffb", "#6fc7c4", "#1f6470", "#f2ffff"], ["#d6ecff", "#4c9cf2", "#173f9a", "#ffffff"], ["#f0c8ff", "#a24be0", "#4a1284", "#fff0ff"],
+  ["#ffc2b0", "#e0382e", "#7a0a1c", "#ffe9a8"], ["#fff9d8", "#ffb52e", "#a0420a", "#ffffff"]];
+const P = (cx, cy, r, n, rot, r2) => { let s = ""; const m = r2 ? n * 2 : n; for (let i = 0; i < m; i++) { const a = Math.PI * 2 / m * i + rot, q = r2 && i % 2 ? r2 : r; s += (cx + q * Math.sin(a)).toFixed(1) + "," + (cy - q * Math.cos(a)).toFixed(1) + " "; } return s; };
+const poly = (p, f, o = "") => `<polygon points="${p}" fill="${f}" ${o}/>`;
+let defs = `<filter id="b" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9"/></filter><filter id="s" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="3" stdDeviation="2" flood-color="#000" flood-opacity=".55"/></filter>
+<linearGradient id="prism" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ad8"/><stop offset=".35" stop-color="#ffe27a"/><stop offset=".65" stop-color="#8af0ff"/><stop offset="1" stop-color="#b48aff"/></linearGradient>`;
+R.forEach((c, i) => defs += `<linearGradient id="g${i}" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient><linearGradient id="r${i}" x1="0" y1="1" x2=".2" y2="0"><stop offset="0" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>`);
+const chev = (x, y, w, c) => `<path d="M${x - w},${y + w * .42} L${x},${y - w * .42} L${x + w},${y + w * .42} L${x + w},${y + w * .92} L${x},${y + w * .08} L${x - w},${y + w * .92} z" fill="${c}"/>`;
+function sign(t, x, y, c) {
+  switch (t) {
+    case 0: return chev(x, y - 6, 34, c);
+    case 1: return chev(x, y - 24, 34, c) + chev(x, y + 12, 34, c);
+    case 2: return chev(x, y - 38, 32, c) + chev(x, y - 8, 32, c) + chev(x, y + 22, 32, c);
+    case 3: return poly(P(x, y + 2, 46, 5, 0, 19), c);                                         // a star
+    case 4: return poly(`${x - 28},${y - 34} ${x + 28},${y - 34} ${x + 48},${y - 8} ${x},${y + 46} ${x - 48},${y - 8}`, c) + // a cut diamond
+      `<path d="M${x - 48},${y - 8} H${x + 48} M${x - 28},${y - 34} L${x - 17},${y - 8} L${x},${y + 46} L${x + 17},${y - 8} L${x + 28},${y - 34} M${x - 17},${y - 8} L${x},${y - 34} L${x + 17},${y - 8}" fill="none" stroke="#1c4fb0" stroke-width="3.4" stroke-linejoin="round"/>`;
+    case 5: return poly(P(x, y - 16, 36, 5, 0, 15), c) + chev(x, y + 28, 32, c);                // a star over its stripe
+    case 6: return `<path d="M${x - 46},${y + 30} L${x - 52},${y - 26} L${x - 24},${y - 2} L${x},${y - 42} L${x + 24},${y - 2} L${x + 52},${y - 26} L${x + 46},${y + 30} z" fill="${c}"/><rect x="${x - 46}" y="${y + 36}" width="92" height="9" rx="3" fill="${c}"/>`; // a crown
+    default: { // the four-star orb: four stars in an orb of fire
+      let s = `<circle cx="${x}" cy="${y}" r="47" fill="#ff8a12"/><circle cx="${x}" cy="${y}" r="47" fill="none" stroke="#fff3c0" stroke-width="4"/><ellipse cx="${x - 14}" cy="${y - 22}" rx="20" ry="12" fill="#fff" opacity=".55" transform="rotate(-28 ${x - 14} ${y - 22})"/>`;
+      for (const [a, b] of [[-15, -14], [17, -10], [-12, 17], [18, 20]]) s += poly(P(x + a, y + b, 14, 5, .1, 5.6), "#c81414");
+      return s;
+    }
+  }
+}
+function emblem(t) {
+  const x = 128 + t * 256, y = 130, r = 84, c = R[t];
+  let s = "";
+  if (t >= 5) s += poly(P(x, y, r * 1.12, 6, 0), t === 7 ? "url(#prism)" : c[1], `opacity="${t === 7 ? .9 : .6}" filter="url(#b)"`);
+  if (t === 7) s += poly(P(x, y, 118, 12, 0, 86), "url(#prism)", 'opacity=".95"');
+  const wing = (k, l) => [-1, 1].map(d => `<path d="M${x + d * (r * .84 + 6 * k)},${y - 34 + 17 * k} L${x + d * (r + l - 8 * k)},${y - 40 + 17 * k} L${x + d * (r * .84 + 6)},${y - 8 + 17 * k} z" fill="url(#g${t})" stroke="${c[2]}" stroke-width="2"/>`).join("");
+  for (let k = 0; k < [0, 1, 1, 2, 2, 3, 3, 0][t]; k++) s += wing(k, 34);                      // (feathers: more, higher)
+  s += poly(P(x, y, r, 6, 0), c[2]) + poly(P(x, y, r * .95, 6, 0), `url(#g${t})`) + poly(P(x, y, r * .80, 6, 0), c[2]) + poly(P(x, y, r * .77, 6, 0), `url(#r${t})`);
+  s += `<path d="M${x - r * .64},${y - r * .1} Q${x},${y - r * .42} ${x + r * .64},${y - r * .1} L${x + r * .64},${y - r * .36} L${x},${y - r * .74} L${x - r * .64},${y - r * .36} z" fill="#fff" opacity=".17"/>`;
+  return s + `<g filter="url(#s)">${sign(t, x, y, c[3])}</g>`;
+}
+let body = ""; for (let t = 0; t < 8; t++) body += emblem(t);
+document.getElementById("root").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="256" viewBox="0 0 2048 256"><defs>${defs}</defs>${body}</svg>`;
+</script>
+</body></html>

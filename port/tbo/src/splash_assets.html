@@ -1,0 +1,58 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><pre id="o" style="display:none"></pre><canvas id="dbg"></canvas><script>
+// (PAL port v47) The project's picture (logo.webp, 1024 x 1024, supplied by its owner) for the start of the program and its
+// icon. Four layers that fit on each other exactly: sp_back (the ring, the world and the two fighters, what is behind the logo
+// made again from round it), sp_logo, sp_online (with the waves under it) and sp_light (its lightning alone, to make it
+// breathe); and the icon, ic_<size>: the round picture with nothing outside the ring. (port/windows; sp_full is the champion's page's, port/src/gs/champ_ui.cpp; the picture no longer comes before the title since v50: only these two are kept)
+const load = (f) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = f; });
+const cv = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const S = 1024, P = (a) => a.map(([x, y]) => [130 + x / 1.795, 330 + y / 1.795]); // (points read on an enlarged view of it)
+const LOGO = P([[88, 48], [250, 100], [400, 150], [520, 168], [650, 174], [780, 170], [880, 155], [945, 130], [1000, 92], [1380, 70], [1318, 178], [1318, 200], [1236, 478], [1180, 494], [1302, 511], [1232, 625], [1308, 694], [1204, 678], [1178, 744], [1010, 688], [915, 662], [880, 692], [958, 712], [980, 755], [958, 800], [900, 828], [830, 848], [690, 862], [520, 853], [420, 820], [366, 776], [490, 694], [502, 722], [572, 690], [498, 662], [314, 708], [184, 588], [262, 562], [36, 440], [176, 438]]);
+const ONLINE = P([[200, 935], [225, 885], [285, 815], [380, 800], [470, 815], [690, 840], [900, 815], [1040, 780], [1225, 764], [1190, 815], [1215, 855], [1165, 910], [1180, 940], [1085, 985], [980, 1015], [880, 1030], [780, 1034], [728, 1088], [642, 1088], [590, 1030], [560, 1022], [430, 1052], [300, 1048], [250, 1010], [270, 975]]);
+const path = (g, p) => { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+// white inside, its edge `soft` pixels wide, grown by `grow`
+function mask(list, grow, soft) { const c = cv(S, S), g = c.getContext("2d"); g.filter = soft ? `blur(${soft}px)` : "none"; g.fillStyle = g.strokeStyle = "#fff"; g.lineJoin = "round"; g.lineWidth = grow * 2; for (const p of list) { path(g, p); g.fill(); if (grow > 0) g.stroke(); } return c; }
+const cut = (im, m) => { const c = cv(S, S), g = c.getContext("2d"); g.drawImage(im, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(m, 0, 0); return c; };
+// what is missing (alpha 0) filled from what is round it: smaller and smaller copies, drawn back one under the other
+function fill(c) { const lv = [c]; while (lv[lv.length - 1].width > 2) { const a = lv[lv.length - 1], b = cv(a.width / 2, a.height / 2), g = b.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(a, 0, 0, b.width, b.height);
+    const d = g.getImageData(0, 0, b.width, b.height); for (let i = 3; i < d.data.length; i += 4) if (d.data[i] > 0) d.data[i] = Math.min(255, d.data[i] * 4); g.putImageData(d, 0, 0); lv.push(b); }
+  const o = cv(c.width, c.height), g = o.getContext("2d"); g.imageSmoothingQuality = "high"; for (let k = lv.length - 1; k >= 0; k--) g.drawImage(lv[k], 0, 0, o.width, o.height); return o; }
+
+(async () => {
+  const im = await load("logo.webp"), out = {}, hole = mask([LOGO, ONLINE], 0, 3);
+  { // the back: the hole filled and darker, the picture's corners fading into nothing
+    const c = cv(S, S), g = c.getContext("2d"); g.drawImage(im, 0, 0); g.globalCompositeOperation = "destination-out"; g.drawImage(mask([LOGO, ONLINE], 4, 0), 0, 0);
+    const f = fill(c), o = cv(S, S), h = o.getContext("2d"); h.drawImage(f, 0, 0); const dark = cv(S, S), q = dark.getContext("2d"); q.drawImage(hole, 0, 0); q.globalCompositeOperation = "source-in"; q.fillStyle = "#020814"; q.fillRect(0, 0, S, S);
+    h.globalAlpha = 0.55; h.drawImage(dark, 0, 0); h.globalAlpha = 1; h.drawImage(cut(im, (() => { const a = cv(S, S), b = a.getContext("2d"); b.fillStyle = "#fff"; b.fillRect(0, 0, S, S); b.globalCompositeOperation = "destination-out"; b.drawImage(mask([LOGO, ONLINE], 1, 2), 0, 0); return a; })()), 0, 0);
+    h.globalCompositeOperation = "destination-in"; const r = h.createRadialGradient(512, 512, 486, 512, 512, 560); r.addColorStop(0, "#fff"); r.addColorStop(1, "rgba(255,255,255,0)"); h.fillStyle = r; h.fillRect(0, 0, S, S);
+    const d = h.getImageData(0, 0, S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const R = Math.hypot(x - 511, y - 518), i = (y * S + x) * 4; if (R < 474) continue; const m = Math.max(0, Math.min(1, (Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) - 14) / 80)), k = Math.max(0, Math.min(1, (R - 474) / 5)); d.data[i + 3] *= 1 - k + k * m; } h.putImageData(d, 0, 0); out.sp_back = o; }
+  out.sp_logo = cut(im, mask([LOGO], 2, 1.5));
+  { const c = cut(im, mask([ONLINE], 2, 3)), g = c.getContext("2d"); g.globalCompositeOperation = "destination-out"; g.drawImage(mask([LOGO], 0, 1), 0, 0); out.sp_online = c; }
+  { // the lightning: what is bright and coloured, outside the letters, with a soft light of its own
+    const c = cv(S, S), g = c.getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, S, S), p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const mx = Math.max(p[i], p[i + 1], p[i + 2]), mn = Math.min(p[i], p[i + 1], p[i + 2]), blue = p[i + 2] >= p[i], warm = p[i] > 120 && p[i + 2] < p[i] * 0.45; // (not the skin, the orange, the yellow)
+      p[i + 3] = warm ? 0 : 255 * Math.max(0, Math.min(1, (mx - 150) / 90)) * Math.max(0, Math.min(1, (mx - mn) / 60 + (mx > 235 ? 0.7 : 0))) * (blue || p[i + 2] > 70 ? 1 : 0); }
+    g.putImageData(d, 0, 0); g.globalCompositeOperation = "destination-out"; g.drawImage(mask([LOGO, ONLINE], 3, 3), 0, 0); const o = cv(S, S), h = o.getContext("2d"); h.filter = "blur(7px)"; h.globalAlpha = 0.8; h.drawImage(c, 0, 0); h.filter = "none"; h.globalAlpha = 1; h.drawImage(c, 0, 0); out.sp_light = o; }
+  { // the plate of the name on top of the ring (the picture's own letters are grey on grey), like the one below: its metal, its
+    // letters unlit in sp_back, lit in sp_name; then the whole picture as it goes under (sp_full) and a bubble
+    await document.fonts.load("700 41px Bahnschrift");
+    const NAME = "CHECKPOINTBT3_YT", RIN = 428, ROUT = 479, HALF = 0.585, at = (r, a) => [511 + r * Math.sin(a), 511 - r * Math.cos(a)];
+    const edge = (g, i, o, h, c) => { g.beginPath(); g.moveTo(...at(i, -h + c)); g.lineTo(...at((i + o) / 2, -h)); g.lineTo(...at(o, -h + c)); g.arc(511, 511, o, -Math.PI / 2 - h + c, -Math.PI / 2 + h - c); g.lineTo(...at((i + o) / 2, h)); g.lineTo(...at(i, h - c)); g.arc(511, 511, i, -Math.PI / 2 + h - c, -Math.PI / 2 - h + c, true); g.closePath(); };
+    const plate = cv(S, S), g = plate.getContext("2d"); g.save(); g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 10; edge(g, RIN, ROUT, HALF, 0.028); const m = g.createLinearGradient(0, 30, 0, 150); m.addColorStop(0, "#eef4fa"); m.addColorStop(0.25, "#8fa0b2"); m.addColorStop(0.5, "#d5dfe8"); m.addColorStop(1, "#5a6a7c"); g.fillStyle = m; g.fill(); g.restore();
+    edge(g, RIN + 4.5, ROUT - 4.5, HALF - 0.011, 0.026); const d = g.createLinearGradient(250, 0, 770, 0); d.addColorStop(0, "#06224a"); d.addColorStop(0.5, "#040c1c"); d.addColorStop(1, "#3a0a22"); g.fillStyle = d; g.fill(); g.lineWidth = 1.6; g.strokeStyle = "rgba(120,210,255,.55)"; g.stroke();
+    const letters = (lit) => { const c = cv(S, S), h = c.getContext("2d"); h.font = "700 41px Bahnschrift, 'Segoe UI', Arial"; h.textAlign = "center"; const ws = [...NAME].map((x) => h.measureText(x).width + 6), tot = ws.reduce((a, b) => a + b, 0), R = 439.5;
+      for (const pass of lit ? [0, 1, 2] : [2]) { let a = -tot / 2 / R; [...NAME].forEach((x, k) => { a += ws[k] / 2 / R; h.save(); h.translate(...at(R, a)); h.rotate(a); if (pass < 2) { h.shadowColor = a < 0 ? "rgba(70,190,255,1)" : "rgba(255,90,150,1)"; h.shadowBlur = pass ? 7 : 18; } h.fillStyle = lit ? "#ffffff" : "#8fa6bc"; h.fillText(x, 0, 0); h.restore(); a += ws[k] / 2 / R; }); } return c; };
+    const b = out.sp_back.getContext("2d"); b.globalCompositeOperation = "source-over"; b.drawImage(plate, 0, 0); b.drawImage(letters(false), 0, 0); out.sp_name = letters(true);
+    const l = out.sp_light.getContext("2d"); l.globalCompositeOperation = "destination-out"; l.drawImage(plate, 0, 0);
+    const full = cv(S, S), f = full.getContext("2d"); for (const k of ["sp_back", "sp_online", "sp_logo", "sp_name"]) f.drawImage(out[k], 0, 0); out.sp_full = full;
+    const bub = cv(64, 64), u = bub.getContext("2d"), w = u.createRadialGradient(32, 32, 16, 32, 32, 30); w.addColorStop(0, "rgba(200,240,255,.10)"); w.addColorStop(0.72, "rgba(200,240,255,.26)"); w.addColorStop(0.86, "rgba(225,248,255,1)"); w.addColorStop(1, "rgba(200,240,255,0)"); u.fillStyle = w; u.fillRect(0, 0, 64, 64); u.fillStyle = "rgba(255,255,255,.95)"; u.beginPath(); u.arc(22, 21, 4.6, 0, 7); u.fill(); out.sp_bubble = bub; }
+  { // the icon: the ring's circle (the small ones a little closer, or nothing is read), made by halves and sharpened a little
+    const disc = (x, y, s) => { const c = cv(960, 960), g = c.getContext("2d"); g.beginPath(); g.arc(480, 480, 478, 0, 7); g.clip(); g.imageSmoothingQuality = "high"; g.drawImage(im, x - s, y - s, 2 * s, 2 * s, 0, 0, 960, 960); return c; }, big = disc(511, 518, 480), near = disc(514, 540, 405);
+    for (const n of [256, 128, 64, 48, 40, 32, 24, 20, 16]) { let a = n <= 40 ? near : big; while (a.width / 2 >= n) { const b = cv(a.width / 2, a.height / 2), h = b.getContext("2d"); h.imageSmoothingQuality = "high"; h.drawImage(a, 0, 0, b.width, b.height); a = b; }
+      const o = cv(n, n), h = o.getContext("2d"); h.imageSmoothingQuality = "high"; if (n <= 48) h.filter = "contrast(1.12) saturate(1.15) brightness(1.1)"; h.drawImage(a, 0, 0, n, n); h.filter = "none";
+      if (n <= 48) { const d = h.getImageData(0, 0, n, n), s = new Uint8ClampedArray(d.data), A = 0.18; for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) for (let k = 0; k < 3; k++) { const i = (y * n + x) * 4 + k; d.data[i] = s[i] * (1 + 4 * A) - A * (s[i - 4] + s[i + 4] + s[i - n * 4] + s[i + n * 4]); } h.putImageData(d, 0, 0); }
+      out["ic_" + n] = o; } }
+  if (location.search.includes("debug")) { const d = document.getElementById("dbg"); d.width = 1600; d.height = 1250; const g = d.getContext("2d"); g.fillStyle = "#445"; g.fillRect(0, 0, 1600, 1250); ["sp_back", "sp_logo", "sp_online", "sp_light"].forEach((k, i) => g.drawImage(out[k], (i % 3) * 530, i > 2 ? 530 : 0, 520, 520));
+    g.fillStyle = "#000"; g.fillRect(530, 530, 520, 520); for (const k of ["sp_back", "sp_logo", "sp_online"]) g.drawImage(out[k], 530, 530, 520, 520); let x = 10; for (const n of [128, 64, 48, 40, 32, 24, 20, 16]) { g.drawImage(out["ic_" + n], x, 1070); x += n + 16; } g.imageSmoothingEnabled = false; x = 560; for (const n of [48, 32, 24, 16]) { g.drawImage(out["ic_" + n], x, 1060, 180, 180); x += 200; } g.imageSmoothingEnabled = true; g.drawImage(out.ic_256, 1080, 560); return; }
+  const res = {}; for (const k in out) res[k] = out[k].toDataURL("image/png"); document.getElementById("o").textContent = JSON.stringify(res);
+})();
+</script></body></html>

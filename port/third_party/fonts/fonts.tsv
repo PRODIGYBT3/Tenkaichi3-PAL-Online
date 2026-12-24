@@ -1,0 +1,10 @@
+# The fonts the game offers in F1 > UI. One line per font, separated by tabs:
+#   file (relative to this folder)   name in the list   use: 1 = Menu font, 2 = Dialogue / UI font, 4 = Battle font,
+#   added up for several (3 = Menu and Dialogue / UI, 7 = all three); without it, 3. Every font is offered in all
+#   three settings; the use says which one a setting takes first.
+# A .ttf put in this folder (or in a folder of its own inside it) without a line here is offered too, under its
+# file's name. A font has to be a static TrueType file (.ttf with glyf outlines) with a capital H, at most 16 MB.
+fira/FiraSansCondensed-Bold.ttf	Fira Sans Condensed Bold	1
+dejavu/DejaVuSansCondensed-Bold.ttf	DejaVu Sans Condensed Bold	1
+dejavu/DejaVuSansCondensed.ttf	DejaVu Sans Condensed	2
+anton/Anton-Regular.ttf	Anton	4

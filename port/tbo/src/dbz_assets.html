@@ -1,0 +1,173 @@
+<!DOCTYPE html><html><body><pre id="o"></pre><script>
+// DBZ's online menu (v50), the pieces of port/tbo/ui/su_*.png:
+//  - su_bg: the player's picture (fondo.webp next to this page, lying on its side), turned a quarter clockwise and
+//    enlarged to 1920 x 1080: the compression's grain smoothed, enlarged twice (Lanczos), its ink lines drawn tight
+//    again (a warp towards them) and brought to size;
+//  - su_btn, su_btn_sel (the hub's), su_bar, su_bar_sel (the pages'), su_point, su_box, su_twig, su_chevron: drawn here after the player's mock-up of the menu.
+// Run with Edge headless (--allow-file-access-from-files --dump-dom); the page ends as JSON of PNGs.
+const load = (f) => new Promise((r, e) => { const i = new Image(); i.onload = () => r(i); i.onerror = e; i.src = f; });
+const cv = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const out = {};
+// ---- the background
+function planes(d, n) { const p = [0, 1, 2].map(() => new Float32Array(n)); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) p[k][i] = d[i * 4 + k]; return p; }
+function smooth(p, W, H, sr) { // a small bilateral, the three channels together
+  const o = p.map((a) => new Float32Array(a.length)), r = 2;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; let s = 0, a = 0, b = 0, c = 0;
+    for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) {
+      const X = Math.min(W - 1, Math.max(0, x + u)), Y = Math.min(H - 1, Math.max(0, y + v)), j = Y * W + X;
+      const d = (p[0][i] - p[0][j]) ** 2 + (p[1][i] - p[1][j]) ** 2 + (p[2][i] - p[2][j]) ** 2, w = Math.exp(-(u * u + v * v) / 3 - d / (2 * sr * sr));
+      s += w; a += w * p[0][j]; b += w * p[1][j]; c += w * p[2][j];
+    }
+    o[0][i] = a / s; o[1][i] = b / s; o[2][i] = c / s;
+  }
+  return o;
+}
+const L3 = (x) => { x = Math.abs(x); if (x < 1e-6) return 1; if (x >= 3) return 0; const q = Math.PI * x; return 3 * Math.sin(q) * Math.sin(q / 3) / (q * q); };
+function resize1(a, W, H, W2, x0, span) { // along x: `span` of the source from x0 over W2
+  const o = new Float32Array(W2 * H), sc = span / W2, f = Math.max(1, sc);
+  for (let x = 0; x < W2; x++) {
+    const c = x0 + (x + 0.5) * sc - 0.5, k0 = Math.ceil(c - 3 * f), k1 = Math.floor(c + 3 * f), ws = []; let s = 0;
+    for (let k = k0; k <= k1; k++) { const w = L3((k - c) / f); ws.push(w); s += w; }
+    for (let y = 0; y < H; y++) { let v = 0; for (let k = k0; k <= k1; k++) v += ws[k - k0] * a[y * W + Math.min(W - 1, Math.max(0, k))]; o[y * W2 + x] = v / s; }
+  }
+  return o;
+}
+const turn = (a, W, H) => { const o = new Float32Array(a.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) o[x * H + y] = a[y * W + x]; return o; };
+function resize(a, W, H, W2, H2, y0, sy) { let t = resize1(a, W, H, W2, 0, W); t = turn(t, W2, H); t = resize1(t, H, W2, H2, y0, sy); return turn(t, H2, W2); }
+function blur(a, W, H, n) {
+  for (let it = 0; it < n; it++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+    const o = new Float32Array(a.length);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const g = (k) => a[Math.min(H - 1, Math.max(0, y + dy * k)) * W + Math.min(W - 1, Math.max(0, x + dx * k))];
+      o[y * W + x] = (g(-2) + g(2)) / 16 + (g(-1) + g(1)) / 4 + g(0) * 3 / 8;
+    }
+    a = o;
+  }
+  return a;
+}
+function warp(p, W, H, depth) {
+  const n = W * H, l = new Float32Array(n), e = new Float32Array(n);
+  for (let i = 0; i < n; i++) l[i] = p[0][i] * 0.3 + p[1][i] * 0.59 + p[2][i] * 0.11;
+  const at = (a, x, y) => a[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const gx = at(l, x + 1, y - 1) + 2 * at(l, x + 1, y) + at(l, x + 1, y + 1) - at(l, x - 1, y - 1) - 2 * at(l, x - 1, y) - at(l, x - 1, y + 1);
+    const gy = at(l, x - 1, y + 1) + 2 * at(l, x, y + 1) + at(l, x + 1, y + 1) - at(l, x - 1, y - 1) - 2 * at(l, x, y - 1) - at(l, x + 1, y - 1);
+    e[y * W + x] = Math.min(160, Math.hypot(gx, gy) / 2);
+  }
+  const m = blur(e, W, H, 2), o = p.map(() => new Float32Array(n));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = (v) => Math.max(-0.5, Math.min(0.5, v)), sx = x - c((at(m, x + 1, y) - at(m, x - 1, y)) * depth), sy = y - c((at(m, x, y + 1) - at(m, x, y - 1)) * depth);
+    const X = Math.floor(sx), Y = Math.floor(sy), u = sx - X, v = sy - Y;
+    for (let k = 0; k < 3; k++) o[k][y * W + x] = (at(p[k], X, Y) * (1 - u) + at(p[k], X + 1, Y) * u) * (1 - v) + (at(p[k], X, Y + 1) * (1 - u) + at(p[k], X + 1, Y + 1) * u) * v;
+  }
+  return o;
+}
+function crisp(p, W, H, k) { // an unsharp mask kept within its neighbours' values: no halos
+  return p.map((a) => {
+    const b = blur(a, W, H, 1), o = new Float32Array(a.length);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let lo = 1e9, hi = -1e9;
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const q = a[Math.min(H - 1, Math.max(0, y + v)) * W + Math.min(W - 1, Math.max(0, x + u))]; if (q < lo) lo = q; if (q > hi) hi = q; }
+      const i = y * W + x; o[i] = Math.min(hi, Math.max(lo, a[i] + k * (a[i] - b[i])));
+    }
+    return o;
+  });
+}
+async function bg() {
+  const i = await load("fondo.webp"), W = i.height, H = i.width, c = cv(W, H), g = c.getContext("2d", { willReadFrequently: true });
+  g.translate(W, 0); g.rotate(Math.PI / 2); g.drawImage(i, 0, 0);
+  let p = planes(g.getImageData(0, 0, W, H).data, W * H);
+  p = smooth(p, W, H, 5);
+  p = p.map((a) => resize(a, W, H, W * 2, H * 2, 0, H));
+  p = warp(p, W * 2, H * 2, 0.008); // (more of it ate the pupils and the thin lines)
+  const sy = W * 2 * 9 / 16;
+  p = p.map((a) => resize(a, W * 2, H * 2, 1920, 1080, (H * 2 - sy) / 2, sy));
+  p = crisp(p, 1920, 1080, 1.1);
+  const o = cv(1920, 1080), q = o.getContext("2d"), d = q.createImageData(1920, 1080);
+  for (let n = 0; n < 1920 * 1080; n++) { for (let k = 0; k < 3; k++) d.data[n * 4 + k] = p[k][n]; d.data[n * 4 + 3] = 255; }
+  q.putImageData(d, 0, 0);
+  return o;
+}
+// ---- the pieces
+const hex = (g, x0, y0, x1, y1, run) => { const m = (y0 + y1) / 2; g.beginPath(); g.moveTo(x0, m); g.lineTo(x0 + run, y0); g.lineTo(x1 - run, y0); g.lineTo(x1, m); g.lineTo(x1 - run, y1); g.lineTo(x0 + run, y1); g.closePath(); };
+const lin = (g, x0, y0, x1, y1, ...s) => { const l = g.createLinearGradient(x0, y0, x1, y1); for (const [k, c] of s) l.addColorStop(k, c); return l; };
+const BW = 660, BH = 148; // a button: its body 640 x 128, 10 round it
+function button(page) { // (page: the pages' bars, darker and plain, for small letters along all of it)
+  const c = cv(BW, BH), g = c.getContext("2d");
+  g.save(); g.shadowColor = "rgba(0,10,30,0.7)"; g.shadowBlur = 9; g.shadowOffsetY = 3; hex(g, 10, 10, 650, 138, 54); g.fillStyle = "#0f2038"; g.fill(); g.restore();
+  hex(g, 12, 12, 648, 136, 52); g.fillStyle = lin(g, 0, 12, 0, 136, [0, "#f1dcae"], [0.16, "#c9a877"], [0.5, "#f0d9a6"], [0.84, "#9b7a50"], [1, "#e6c891"]); g.fill(); // the gold band
+  hex(g, 21, 18, 639, 130, 48); g.fillStyle = "#0b1a2c"; g.fill();
+  hex(g, 24, 20, 636, 128, 46); g.fillStyle = page ? lin(g, 0, 20, 0, 128, [0, "#24506f"], [0.3, "#163a58"], [0.7, "#0f2c47"], [1, "#174c62"]) : lin(g, 0, 20, 0, 128, [0, "#3f7396"], [0.3, "#1f4767"], [0.62, "#143350"], [1, "#1f6a80"]); g.fill();
+  if (!page) { g.save(); hex(g, 24, 20, 636, 128, 46); g.clip();
+  g.beginPath(); g.moveTo(24, 20); g.lineTo(470, 20); g.bezierCurveTo(330, 60, 180, 84, 24, 92); g.closePath(); g.fillStyle = lin(g, 0, 20, 0, 92, [0, "rgba(190,225,245,0.26)"], [1, "rgba(150,200,230,0.04)"]); g.fill(); // its sheen
+  for (const [x, y, k] of [[585, 108, 0.5], [75, 40, 0.28]]) { const r = g.createRadialGradient(x, y, 0, x, y, 120); r.addColorStop(0, `rgba(80,235,240,${k})`); r.addColorStop(1, "rgba(80,235,240,0)"); g.fillStyle = r; g.fillRect(0, 0, BW, BH); }
+  g.restore(); }
+  g.save(); g.shadowColor = "#4fe0f0"; g.shadowBlur = 6; hex(g, 29, 24, 631, 124, 43); g.lineWidth = 2.4; g.strokeStyle = lin(g, 0, 20, 0, 128, [0, "#b9f3ff"], [0.5, "#58b8d8"], [1, "#7af4f4"]); g.stroke(); g.restore();
+  return c;
+}
+function gold(page) {
+  const c = cv(BW, BH), g = c.getContext("2d");
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  g.save(); g.shadowColor = "rgba(255,190,60,0.95)"; g.shadowBlur = 9; hex(g, 20, 10, 640, 138, 56); g.fillStyle = "#6b3d08"; g.fill(); g.restore();
+  for (const s of [0, 1]) { g.save(); if (s) { g.translate(BW, 0); g.scale(-1, 1); } // the plates behind its ends
+    g.beginPath(); g.moveTo(9, 74); g.lineTo(44, 30); g.lineTo(66, 30); g.lineTo(34, 74); g.lineTo(66, 118); g.lineTo(44, 118); g.closePath(); g.fillStyle = lin(g, 0, 30, 0, 118, [0, "#ffe9a0"], [0.5, "#a86f1c"], [1, "#f0c050"]); g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#5a3206"; g.stroke(); g.restore(); }
+  hex(g, 20, 10, 640, 138, 56); g.fillStyle = lin(g, 0, 10, 0, 138, [0, "#fff0ae"], [0.14, "#e3ab3c"], [0.5, "#ffdf80"], [0.86, "#a86a14"], [1, "#ffe08a"]); g.fill();
+  hex(g, 32, 19, 628, 129, 49); g.fillStyle = "#5b3204"; g.fill();
+  hex(g, 35, 21, 625, 127, 47); g.fillStyle = page ? lin(g, 0, 21, 0, 127, [0, "#a0680f"], [0.25, "#6e3f08"], [0.75, "#5e3405"], [1, "#a86e16"]) : lin(g, 0, 21, 0, 127, [0, "#c98620"], [0.3, "#85500e"], [0.7, "#7a450a"], [1, "#cf9028"]); g.fill();
+  if (!page) { g.save(); hex(g, 35, 21, 625, 127, 47); g.clip();
+  for (const [x, k] of [[40, 0.6], [620, 0.6]]) { const r = g.createRadialGradient(x, 74, 0, x, 74, 80); r.addColorStop(0, `rgba(255,205,90,${k})`); r.addColorStop(1, "rgba(255,190,70,0)"); g.fillStyle = r; g.fillRect(0, 0, BW, BH); }
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 70; i++) { const side = rnd() < 0.5, x = side ? 40 + rnd() * 170 : 450 + rnd() * 170, y = 24 + rnd() * 100, r = 0.7 + rnd() * rnd() * 2.6; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = `rgba(255,225,140,${0.25 + rnd() * 0.6})`; g.fill(); }
+  for (const [a, b, w, k] of [[[30, 88], [250, 20, 430, 34, 640, 4], 7, 0.16], [[30, 88], [250, 20, 430, 34, 640, 4], 2.2, 0.8], [[20, 140], [260, 118, 430, 120, 640, 62], 7, 0.18], [[20, 140], [260, 118, 430, 120, 640, 62], 2.4, 0.85]]) { g.beginPath(); g.moveTo(...a); g.bezierCurveTo(...b); g.lineWidth = w; g.strokeStyle = `rgba(255,226,130,${k})`; g.stroke(); } // the two threads of light
+  g.restore(); }
+  g.save(); g.shadowColor = "#ffcf50"; g.shadowBlur = 9; hex(g, 40, 25, 620, 123, 44); g.lineWidth = 3; g.strokeStyle = "#ffe795"; g.stroke(); g.stroke(); g.restore();
+  return c;
+}
+function point() { // the pointer, towards the right
+  const c = cv(180, 150), g = c.getContext("2d"), poly = (f, ...p) => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = f; g.fill(); };
+  g.save(); g.shadowColor = "rgba(60,25,0,0.8)"; g.shadowBlur = 8; g.shadowOffsetY = 3; poly("#7a4a0c", [46, 6], [172, 75], [46, 144], [82, 75]); poly("#7a4a0c", [6, 75], [50, 42], [66, 75], [50, 108]); g.restore();
+  poly(lin(g, 10, 45, 60, 75, [0, "#fff3b8"], [1, "#e2ac45"]), [9, 74], [49, 45], [63, 74]); poly(lin(g, 10, 75, 60, 105, [0, "#c98d2c"], [1, "#8d5810"]), [9, 76], [63, 76], [49, 105]);
+  poly(lin(g, 50, 10, 165, 75, [0, "#fffbe0"], [0.5, "#ffe694"], [1, "#eab64a"]), [50, 11], [167, 74], [84, 74]); poly(lin(g, 50, 140, 165, 75, [0, "#8f5a12"], [0.5, "#c4862a"], [1, "#f0c25c"]), [50, 139], [167, 76], [84, 76]);
+  g.lineWidth = 2; g.strokeStyle = "rgba(255,250,220,0.9)"; g.beginPath(); g.moveTo(50, 11); g.lineTo(167, 75); g.moveTo(84, 75); g.lineTo(167, 75); g.stroke();
+  return c;
+}
+function box() { // the glass of what is chosen, and of the pages' windows: slate glass, light blue edge, gold on two corners
+  const S = 256, W = 470, c = cv(W, S), g = c.getContext("2d"), m = 8, k = 30;
+  const oct = (a, q) => { g.beginPath(); g.moveTo(a + q, a); g.lineTo(W - a - q, a); g.lineTo(W - a, a + q); g.lineTo(W - a, S - a - q); g.lineTo(W - a - q, S - a); g.lineTo(a + q, S - a); g.lineTo(a, S - a - q); g.lineTo(a, a + q); g.closePath(); };
+  g.save(); oct(m, k); g.globalAlpha = 0.9; g.fillStyle = lin(g, 0, 0, 0, S, [0, "#23415c"], [0.5, "#182f48"], [1, "#12273e"]); g.fill(); g.restore();
+  oct(m + 0.5, k); g.lineWidth = 2; g.strokeStyle = "rgba(112,190,214,0.75)"; g.stroke();
+  g.lineJoin = "miter"; g.lineCap = "butt";
+  for (const [fx, fy, gold] of [[1, 1, 1], [-1, 1, 1], [1, -1, 0], [-1, -1, 0]]) {
+    g.save(); g.translate(fx > 0 ? 0 : W, fy > 0 ? 0 : S); g.scale(fx, fy);
+    g.save(); g.shadowColor = "#38e8e0"; g.shadowBlur = 7; g.beginPath(); g.moveTo(m + 4, m + k + 8); g.lineTo(m + 4, m + k + 1); g.lineTo(m + k + 1, m + 4); g.lineTo(m + k + 8, m + 4); g.lineWidth = 2.6; g.strokeStyle = "#7af6ee"; g.stroke(); g.restore();
+    g.beginPath(); g.moveTo(m - 3, m + k + 6); g.lineTo(m - 3, m + k - 3); g.lineTo(m + k - 3, m - 3); g.lineTo(m + k + 6, m - 3); g.lineWidth = gold ? 6 : 3.5; g.strokeStyle = gold ? "#f0cf7c" : "#cfa752"; g.stroke();
+    if (gold) { g.lineWidth = 1.5; g.strokeStyle = "#fff3c4"; g.stroke(); }
+    g.restore();
+  }
+  return c;
+}
+function twig() { // the heading's right one (the left one is the same, mirrored)
+  const c = cv(320, 200), g = c.getContext("2d");
+  const leaf = (x0, y0, cx, cy, x1, y1, w) => { const n = 40; g.beginPath(); const L = [], R = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t, x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1, dx = 2 * u * (cx - x0) + 2 * t * (x1 - cx), dy = 2 * u * (cy - y0) + 2 * t * (y1 - cy), l = Math.hypot(dx, dy), h = w * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)); L.push([x - dy / l * h, y + dx / l * h]); R.push([x + dy / l * h, y - dx / l * h]); } [...L, ...R.reverse()].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+  const all = () => { leaf(10, 178, 120, 150, 208, 18, 5); leaf(70, 158, 130, 146, 178, 108, 4); leaf(128, 116, 160, 100, 186, 66, 3); leaf(20, 190, 90, 188, 150, 160, 2.5); g.beginPath(); g.moveTo(224, 62); g.lineTo(262, 44); g.lineTo(256, 57); g.lineTo(308, 62); g.lineTo(256, 67); g.lineTo(262, 80); g.closePath(); g.fill(); };
+  g.save(); g.shadowColor = "rgba(70,30,0,0.85)"; g.shadowBlur = 6; g.shadowOffsetY = 2; g.fillStyle = "#8a5510"; all(); g.restore();
+  g.fillStyle = lin(g, 0, 10, 0, 190, [0, "#fff6c8"], [0.5, "#f7cf6a"], [1, "#d9962c"]); all();
+  return c;
+}
+function chevron() { // under the heading
+  const W = 720, c = cv(W, 92), g = c.getContext("2d"), m = W / 2;
+  const v = () => { g.beginPath(); g.moveTo(m - 150, 14); g.lineTo(m - 52, 20); g.lineTo(m, 58); g.lineTo(m + 52, 20); g.lineTo(m + 150, 14); g.lineTo(m + 60, 34); g.lineTo(m, 80); g.lineTo(m - 60, 34); g.closePath(); };
+  g.save(); g.shadowColor = "rgba(70,30,0,0.85)"; g.shadowBlur = 7; g.shadowOffsetY = 2; v(); g.fillStyle = "#8a5510"; g.fill(); g.restore();
+  g.fillStyle = lin(g, 0, 0, W, 0, [0, "rgba(255,226,140,0)"], [0.3, "rgba(255,226,140,0.95)"], [0.7, "rgba(255,226,140,0.95)"], [1, "rgba(255,226,140,0)"]); g.fillRect(0, 12, W, 3);
+  v(); g.fillStyle = lin(g, 0, 12, 0, 80, [0, "#fff6c8"], [0.45, "#f4c65c"], [1, "#c9801c"]); g.fill();
+  g.beginPath(); g.moveTo(m - 120, 17); g.lineTo(m - 56, 26); g.lineTo(m, 68); g.lineTo(m + 56, 26); g.lineTo(m + 120, 17); g.lineWidth = 1.6; g.strokeStyle = "rgba(255,255,235,0.9)"; g.stroke();
+  return c;
+}
+(async () => {
+  const only = location.hash.slice(1), put = (n, c) => { out[n] = c.toDataURL("image/png"); };
+  if (only !== "pieces") put("su_bg", await bg());
+  put("su_btn", button()); put("su_btn_sel", gold()); put("su_bar", button(true)); put("su_bar_sel", gold(true)); put("su_point", point()); put("su_box", box()); put("su_twig", twig()); put("su_chevron", chevron());
+  document.getElementById("o").textContent = JSON.stringify(out);
+})();
+</script></body></html>

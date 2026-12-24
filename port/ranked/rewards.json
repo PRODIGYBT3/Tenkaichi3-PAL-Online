@@ -1,0 +1,9 @@
+{
+  "enabled": 0,
+  "thresholds": [10, 30, 60, 100, 120],
+  "chests": ["emote.six_seven", "emote.tsk_tsk", "emote.tournament_dance", "emote.champion_gaze", "cine.champion_ascension"],
+  "min_seconds": 60,
+  "rival_hours": 24,
+  "backfill": 1,
+  "slots": 4
+}

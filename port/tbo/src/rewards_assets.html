@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<!-- PAL port v29: the pictures of the ranks, the chests, the emotes and the local rank's stars, all drawn by code
+     (rewards_draw.js, the same pieces as the mockups). Rendered by render_rewards.ps1 on a transparent page into
+     port/tbo/ui/rk_*.png. -->
+<style>
+@font-face { font-family: Fira; src: url("../../third_party/fonts/fira/FiraSansCondensed-Bold.ttf"); }
+@font-face { font-family: Deja; src: url("../../third_party/fonts/dejavu/DejaVuSansCondensed.ttf"); }
+@font-face { font-family: DejaB; src: url("../../third_party/fonts/dejavu/DejaVuSansCondensed-Bold.ttf"); }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+svg { display: block; }
+</style></head>
+<body><div id="root"></div>
+<script src="rewards_draw.js"></script>
+<script>
+"use strict";
+const [name, size] = location.hash.slice(1).split("@");
+const [w, h] = size.split("x").map(Number);
+let body = "";
+if (name === "rk_emblems") {       // 8 cells of 256: 0 not ranked, 1..7 E D C B A S Z
+  for (let t = 0; t < 8; t++) body += emblem(128 + t * 256, 128, 170, t, { glow: t >= 6 });
+} else if (name === "rk_chests") { // 6 cells: locked, pending, opened; the same for the special (fifth) chest
+  ["locked", "pending", "opened"].forEach((st, i) => { body += chest(128 + i * 256, 140, 190, st, false); body += chest(128 + (i + 3) * 256, 140, 190, st, true); });
+} else if (name === "rk_emotes") { // 4 cells: the four emotes' pictograms, light on transparent
+  ["sixseven", "tsk", "dance", "champ"].forEach((id, i) => body += emotePic(128 + i * 256, 118, 64, id));
+} else if (name === "rk_star") {   // 2 cells: a full star, an empty one
+  const star = (cx, full) => { let p = ""; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i, r = i % 2 ? 22 : 54; p += (cx + r * Math.sin(a)).toFixed(1) + "," + (64 - r * Math.cos(a) + 4).toFixed(1) + " "; }
+    return `<polygon points="${p}" fill="${full ? "#5a2a00" : "none"}" stroke="#5a2a00" stroke-width="7" stroke-linejoin="round"/>`; };
+  body = star(64, 1) + star(192, 0);
+}
+document.getElementById("root").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${defs()}${body}</svg>`;
+</script>
+</body></html>

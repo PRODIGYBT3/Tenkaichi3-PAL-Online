@@ -1,0 +1,409 @@
+# The online screens' lines in Spanish (PAL port): the English line of src/menu/port_tbo.c / port/src/spec_menu.c, a
+# tab, its Spanish. Used while the online menu's language is Spanish (setting net_menu_lang 0, the default), whatever
+# the language of the rest of the game. Keep %d, %s, %02d, %% in the same order, and the spaces at either end.
+# port/tbo/src/gen_online_es.py makes port/src/gs/online_es_tab.h from this file.
+Quick Match	Búsqueda rápida
+Lobby	Sala
+Join	Unirse
+Friends	Amigos
+Tournament	Torneo
+Profile	Perfil
+Fight whoever is searching right now! No time limit, and you can train while you wait.	¡Pelea contra quien esté buscando ahora mismo! Sin límite de tiempo, y puedes entrenar mientras esperas.
+A lobby for your friends: up to eight, your rules, rematches and spectators!	Una sala para tus amigos: hasta ocho, tus reglas, revanchas y espectadores.
+A tournament of up to 32: share its code, and Start Tournament draws the bracket! One on one or three against three.	Un torneo de hasta 32: comparte el código y «Empezar torneo» sortea las llaves. Uno contra uno o tres contra tres.
+Open Tournament	Abrir torneo
+A NEW TOURNAMENT	UN TORNEO NUEVO
+Round of 16	Octavos de final
+Round of 32	Dieciseisavos de final
+A match is on: six can watch it, the rest wait here. The bracket moves on when it ends.	Hay un combate en curso: seis pueden verlo y los demás esperan aquí. El cuadro avanza cuando termina.
+Got a lobby's code? Type it in to join, to play or to watch! By Address joins by the owner's address.	¿Tienes el código de una sala? Escríbelo para jugar o mirar. También puedes entrar con la IP.
+AUTO	AUTOMÁTICA
+NORTH AMERICA	NORTEAMÉRICA
+SOUTH AMERICA	SUDAMÉRICA
+EUROPE	EUROPA
+MIDDLE EAST	ORIENTE MEDIO
+AFRICA	ÁFRICA
+ASIA	ASIA
+OCEANIA	OCEANÍA
+ANYWHERE	CUALQUIERA
+60 SECONDS	60 SEGUNDOS
+90 SECONDS	90 SEGUNDOS
+180 SECONDS	180 SEGUNDOS
+240 SECONDS	240 SEGUNDOS
+NO LIMIT	SIN LÍMITE
+AUTOMATIC	AUTOMÁTICO
+%d FRAME	%d FOTOGRAMA
+%d FRAMES	%d FOTOGRAMAS
+CHECKING YOUR GAME DATA AGAINST THE DISC... TRY AGAIN IN A MOMENT	COMPROBANDO TUS DATOS CON LOS DEL DISCO... VUELVE A PROBAR EN UN MOMENTO
+Back	Atrás
+THE NETWORK COULD NOT BE OPENED ON THIS PC	NO SE PUDO ABRIR LA RED EN ESTE PC
+THE PORT AFTER THE COLON IS A NUMBER FROM 1 TO 65535	EL PUERTO DESPUÉS DE LOS DOS PUNTOS ES UN NÚMERO DE 1 A 65535
+TYPE THE OWNER'S ADDRESS FIRST, AS 192.168.1.20 OR 192.168.1.20:7000	ESCRIBE PRIMERO LA DIRECCIÓN DEL DUEÑO, COMO 192.168.1.20 O 192.168.1.20:7000
+THE CONNECTION WAS REFUSED	SE RECHAZÓ LA CONEXIÓN
+THE TWO GAMES COULD NOT REACH EACH OTHER, EVEN THROUGH THE RELAY	LOS DOS JUEGOS NO PUDIERON CONECTARSE, NI SIQUIERA POR EL REPETIDOR
+THE OTHER GAME IS ANOTHER VERSION: BOTH NEED THE SAME RELEASE	EL OTRO JUEGO ES DE OTRA VERSIÓN: LOS DOS NECESITAN LA MISMA
+THE SEARCH COULD NOT BE STARTED	NO SE PUDO EMPEZAR LA BÚSQUEDA
+Train While Waiting	Entrenar esperando
+Cancel	Cancelar
+Change	Cambiar
+Start Training	Empezar a entrenar
+Next	Siguiente
+Search	Buscar
+Update available. Online servers are unreachable until you update.	Hay una actualización. Los servidores online no están disponibles hasta que actualices.
+Enter	Entrar
+NOT OPEN YET: IT NEEDS MORE FROM THE MATCHMAKING SERVICE	TODAVÍA NO DISPONIBLE: NECESITA MÁS DEL SERVIDOR DE PARTIDAS
+Open Lobby	Abrir sala
+Host by Address	Abrir por dirección
+DELETE	BORRAR
+PASTE	PEGAR
+JOIN	UNIRSE
+BY ADDRESS	POR DIRECCIÓN
+SPACE	ESPACIO
+DONE	HECHO
+A LOBBY'S CODE HAS SIX LETTERS AND NUMBERS	EL CÓDIGO DE UNA SALA TIENE SEIS LETRAS Y NÚMEROS
+Delete	Borrar
+Type Name	Escribir nombre
+A NAME HAS 3 CHARACTERS AT LEAST	EL NOMBRE NECESITA AL MENOS 3 CARACTERES
+THAT NAME IS NOT ALLOWED: CHOOSE ANOTHER	ESE NOMBRE NO ESTÁ PERMITIDO: ELIGE OTRO
+SAVED: YOUR RIVALS WILL SEE THIS NAME	GUARDADO: TUS RIVALES VERÁN ESTE NOMBRE
+SOON	PRONTO
+PORT %d	PUERTO %d
+WITH A CODE	CON UN CÓDIGO
+A NEW LOBBY	UNA SALA NUEVA
+THE OWNER'S ADDRESS:PORT	DIRECCIÓN:PUERTO DEL DUEÑO
+NO :PORT TYPED: PORT 7000	SIN :PUERTO ESCRITO: PUERTO 7000
+QUICK MATCH	BÚSQUEDA RÁPIDA
+TEAMS	EQUIPOS
+ONE ON ONE	UNO CONTRA UNO
+YOUR RIVAL IS FROM	TU RIVAL ES DE
+NO ONE THERE:	NO HAY NADIE AHÍ:
+SEARCHING EVERYWHERE	BUSCANDO EN TODAS PARTES
+PLAYERS IN	JUGADORES DE
+FIRST, EVERYONE AFTER %d S	PRIMERO, TODOS TRAS %d S
+NO ONE NEARBY:	NADIE CERCA:
+LOOKING FOR A RIVAL	BUSCANDO UN RIVAL
+NEAR YOU FIRST	CERCA DE TI PRIMERO
+THE SERVICE PAIRS YOU	EL SERVIDOR TE EMPAREJA
+WITH THE NEXT RIVAL	CON EL SIGUIENTE RIVAL
+%d IN THIS QUEUE	%d EN ESTA COLA
+JOINING LOBBY	ENTRANDO EN LA SALA
+LOOKING FOR	BUSCANDO
+THE LOBBY...	LA SALA...
+YOUR RIVAL IS HERE!	¡TU RIVAL HA LLEGADO!
+SEARCHING...  %d:%02d	BUSCANDO...  %d:%02d
+No Quick Match	Sin búsqueda rápida
+Quick match needs the original disc's data.	La búsqueda rápida necesita los datos del disco original.
+In a lobby with friends, both need the same data.	En una sala con amigos, los dos necesitan los mismos datos.
+Changed: 	Cambiado:
+Your game data is not the disc's.	Tus datos del juego no son los del disco.
+Your game data could not be checked.	No se pudieron comprobar tus datos del juego.
+Take out what you added in gamedata/mods.	Quita lo que añadiste en gamedata/mods.
+(Fighter mods switch off by themselves online.)	(Los mods de luchadores se desactivan solos online.)
+BACK	ATRÁS
+TYPE YOUR NAME	ESCRIBE TU NOMBRE
+SPARRING AT THE TOURNAMENT	ENTRENAMIENTO EN EL TORNEO
+You	Tú
+Partner	Compañero
+QUICK MATCH SEARCH	BÚSQUEDA RÁPIDA
+JOINING A LOBBY	ENTRANDO EN UNA SALA
+SEARCHING  %d:%02d	BUSCANDO  %d:%02d
+THE MATCH STARTS THE MOMENT	EL COMBATE EMPIEZA EN CUANTO
+YOUR RIVAL ARRIVES	LLEGUE TU RIVAL
+PICK YOUR BATTLE	ELIGE TU COMBATE
+Battle	Combate
+TEAMS (UP TO 5)	EQUIPOS (HASTA 5)
+Region	Región
+WAITING RIGHT NOW	ESPERANDO AHORA
+Teams	Equipos
+One on One	Uno contra uno
+%d WAITING	%d ESPERANDO
+PLAYERS THERE FIRST, EVERYONE AFTER %d S	PRIMERO LOS DE AHÍ, TODOS TRAS %d S
+RIVALS NEAR YOU FIRST, THEN ANYWHERE	PRIMERO RIVALES CERCANOS, LUEGO DE CUALQUIER LUGAR
+THE NEXT RIVAL, WHEREVER: THE FASTEST	EL SIGUIENTE RIVAL, DE DONDE SEA: LO MÁS RÁPIDO
+Name	Nombre
+PLAYER CARD	TARJETA DE JUGADOR
+SINGLE BATTLE	COMBATE INDIVIDUAL
+TEAM BATTLE	COMBATE POR EQUIPOS
+DP BATTLE: 10 DP	COMBATE DP: 10 DP
+DP BATTLE: 15 DP	COMBATE DP: 15 DP
+DP BATTLE: 20 DP	COMBATE DP: 20 DP
+Mode	Modo
+Time Limit	Límite de tiempo
+Game Speed	Velocidad
+Rollback	Rollback
+Input Delay	Retardo de entrada
+Entrants	Participantes
+The owner went back to the lobby.	El dueño volvió a la sala.
+The two players could not connect to each other.	Los dos jugadores no pudieron conectarse entre sí.
+The lobby was closed by its owner.	El dueño cerró la sala.
+The lobby's owner removed you from the lobby.	El dueño de la sala te sacó de la sala.
+The connection to the lobby's owner was lost: the lobby is closed.	Se perdió la conexión con el dueño: la sala está cerrada.
+This lobby is full (8 places).	Esta sala está llena (8 puestos).
+The lobby owner's game is a different version: joining needs the same release.	El juego del dueño es de otra versión: para entrar hace falta la misma.
+The game at that address is a different version: joining needs the same release.	El juego de esa dirección es de otra versión: para entrar hace falta la misma.
+Someone with another version of the game tried to join.	Alguien con otra versión del juego intentó entrar.
+The lobby owner's game data are not the same as yours (a modified disc image or mods on one side): you cannot join.	Los datos del juego del dueño no son iguales a los tuyos (una imagen modificada o mods en un lado): no puedes entrar.
+That address is not known.	Esa dirección no se conoce.
+No socket could be opened.	No se pudo abrir la conexión de red.
+Lobbies need the game's state list (the .mem file beside the program): copy all the files of the release.	Las salas necesitan la lista de estado del juego (el archivo .mem junto al programa): copia todos los archivos de la versión.
+The tournament was called off.	Se canceló el torneo.
+The match will be played again.	El combate se jugará otra vez.
+No winner: the match will be played again.	Sin ganador: el combate se jugará otra vez.
+The players' results differ: the match will be played again.	Los resultados de los jugadores no coinciden: el combate se jugará otra vez.
+Only one player's result came: the match will be played again.	Solo llegó el resultado de un jugador: el combate se jugará otra vez.
+The two games disagree on this match: the owner chooses the winner.	Los dos juegos no coinciden en este combate: el dueño elige al ganador.
+The host's game data are not the same as yours (a modified disc image or mods on one side): you cannot watch this match.	Los datos del juego del anfitrión no son iguales a los tuyos (una imagen modificada o mods en un lado): no puedes mirar este combate.
+This match already has as many spectators as it can take (6).	Este combate ya tiene todos los espectadores que admite (6).
+The host does not let anyone watch its matches.	El anfitrión no deja que nadie mire sus combates.
+This match cannot be watched (it was not started from the online menus).	Este combate no se puede mirar (no se empezó desde los menús online).
+That is the address of the player who joined, not of the host: spectators connect to the host.	Esa es la dirección del jugador que entró, no la del anfitrión: los espectadores se conectan al anfitrión.
+This match is a lobby's: join the lobby (its code, or its owner's address) to watch it.	Este combate es de una sala: entra en la sala (con su código o la dirección del dueño) para mirarlo.
+The host's game is a different version: watching needs the same release as the host's.	El juego del anfitrión es de otra versión: para mirar hace falta la misma.
+No answer from the host. Check the address and port. Watching a match needs a release newer than 0.1.38.7 on the host as well (an older host does not answer spectators).	El anfitrión no responde. Revisa la dirección y el puerto. Para mirar, el anfitrión también necesita una versión posterior a 0.1.38.7 (una más antigua no responde a los espectadores).
+Your game data and the other player's are not the same (a modified disc image or mods on one side): an online match needs the same on both.	Tus datos del juego y los del otro jugador no son iguales (una imagen modificada o mods en un lado): un combate online necesita los mismos en los dos.
+Too many have asked to watch that room in the last two minutes; try again soon.	Demasiados han pedido mirar esa sala en los últimos dos minutos; vuelve a probar pronto.
+No room with that code, or the matchmaking service does not take spectators yet. (Codes last ten minutes; a host on 0.1.38.7 or older gives its room up when the match begins.)	No hay sala con ese código, o el servidor todavía no acepta espectadores. (Los códigos duran diez minutos; un anfitrión con 0.1.38.7 o anterior deja la sala al empezar el combate.)
+The matchmaking service could not be reached (is the network up?).	No se pudo contactar con el servidor de partidas (¿funciona la red?).
+Too many wrong codes from this address; try again in an hour.	Demasiados códigos erróneos desde esta dirección; vuelve a probar en una hora.
+%s joined the lobby	%s entró en la sala
+%s left the lobby	%s salió de la sala
+%s was removed from the lobby	%s fue sacado de la sala
+%s lost the connection to the lobby	%s perdió la conexión con la sala
+%s won the match	%s ganó el combate
+%s won by walkover	%s ganó por incomparecencia
+%s is the champion!	¡%s es el campeón!
+%s lost the connection: the place is held for 90 s	%s perdió la conexión: su puesto se guarda 90 s
+%s is back in the tournament	%s volvió al torneo
+%s did not come back in time	%s no volvió a tiempo
+%s won the match (the owner's choice)	%s ganó el combate (lo eligió el dueño)
+Tournament: %d entrants	Torneo: %d participantes
+Match %d: %s vs %s	Combate %d: %s contra %s
+TOURNAMENT	TORNEO
+TOURNAMENT 1 VS 1	TORNEO 1 VS 1
+TOURNAMENT 3 VS 3	TORNEO 3 VS 3
+3 vs 3 tournament: each player picks three fighters and plays with all three. Set the Entrants, then Start Tournament!	Torneo 3 vs 3: cada jugador elige tres personajes y pelea con los tres. Pon los «Participantes» y luego «Empezar torneo».
+VERSUS	VERSUS
+%d PLAYERS	%d JUGADORES
+%d%% (STANDARD)	%d%% (NORMAL)
+OFF	NO
+UP TO %d FRAMES	HASTA %d FOTOGRAMAS
+Match On	Combate en curso
+Start Next Match	Siguiente combate
+New Tournament	Nuevo torneo
+Start Tournament	Empezar torneo
+Start Match	Empezar combate
+Bracket	Cuadro
+Not Ready	No listo
+Ready	Listo
+Chat	Chat
+Close Lobby	Cerrar sala
+Leave Lobby	Salir de la sala
+A MATCH IS ON ALREADY	YA HAY UN COMBATE EN CURSO
+TWO PLAYERS ARE NEEDED: ONE IN 1P, ONE IN 2P	HACEN FALTA DOS JUGADORES: UNO EN 1P Y OTRO EN 2P
+CHOOSE THE WINNER OF THE DISPUTED MATCH ON THE BRACKET	ELIGE EN EL CUADRO AL GANADOR DEL COMBATE EN DISPUTA
+WAITING FOR A PLAYER WHO LOST THE CONNECTION	ESPERANDO A UN JUGADOR QUE PERDIÓ LA CONEXIÓN
+NO MATCH LEFT TO PLAY	NO QUEDAN COMBATES POR JUGAR
+PUT AT LEAST TWO PLAYERS IN THE PLAYER PLACES	PON AL MENOS DOS JUGADORES EN LOS PUESTOS DE JUGADOR
+Send	Enviar
+Yes	Sí
+No	No
+Move	Mover
+Remove from the Lobby	Sacar de la sala
+OK	Aceptar
+Move Here	Mover aquí
+Copy Code	Copiar código
+Copy Address	Copiar dirección
+THE ENTRANTS CANNOT CHANGE DURING A TOURNAMENT	LOS PARTICIPANTES NO PUEDEN CAMBIAR DURANTE UN TORNEO
+THE RULES CANNOT CHANGE DURING A MATCH	LAS REGLAS NO PUEDEN CAMBIAR DURANTE UN COMBATE
+NOT DURING A MATCH: THE PLACES CHANGE BETWEEN MATCHES	NO DURANTE UN COMBATE: LOS PUESTOS CAMBIAN ENTRE COMBATES
+THE LOBBY'S OWNER CHOOSES WHO PLAYS	EL DUEÑO DE LA SALA ELIGE QUIÉN JUEGA
+COPIED: PASTE THE CODE TO THE OTHERS	COPIADO: PEGA EL CÓDIGO A LOS DEMÁS
+COPIED: PASTE THE ADDRESS TO THE OTHERS	COPIADO: PEGA LA DIRECCIÓN A LOS DEMÁS
+PLAYERS  %d / %d	JUGADORES  %d / %d
+PLAYERS	JUGADORES
+SPECTATORS  %d / %d	ESPECTADORES  %d / %d
+%dP	%dP
+OWNER	DUEÑO
+YOU	TÚ
+READY	LISTO
+EMPTY	VACÍO
+LOBBY CODE	CÓDIGO DE SALA
+GIVE IT TO THE OTHERS	DÁSELO A LOS DEMÁS
+THE OTHERS JOIN WITH IT	LOS DEMÁS ENTRAN CON ÉL
+PORT	PUERTO
+ON YOUR NETWORK	EN TU RED
+LOBBY	SALA
+JOINED BY ADDRESS	UNIDO POR DIRECCIÓN
+A MATCH IS ON	COMBATE EN CURSO
+TOURNAMENT ON	TORNEO EN CURSO
+TOURNAMENT OVER	TORNEO TERMINADO
+RULES	REGLAS
+RULES (THE OWNER'S)	REGLAS (LAS DEL DUEÑO)
+Opening the Lobby	Abriendo la sala
+Joining the Lobby	Entrando en la sala
+Looking for the lobby's owner...	Buscando al dueño de la sala...
+Opening the port...	Abriendo el puerto...
+Asking the matchmaking service for a code...	Pidiendo un código al servidor de partidas...
+No Longer in the Lobby	Ya no estás en la sala
+The lobby is closed.	La sala está cerrada.
+Call Off the Tournament?	¿Cancelar el torneo?
+Its bracket is lost; the lobby is Versus again.	Se pierde su cuadro; la sala vuelve a Versus.
+Close the Lobby?	¿Cerrar la sala?
+Leave the Lobby?	¿Salir de la sala?
+Everyone in it goes back to the menus.	Todos los que están en ella vuelven a los menús.
+You go back to the online menu.	Vuelves al menú online.
+SAY SOMETHING TO THE LOBBY	DI ALGO A LA SALA
+Opening the lobby	Abriendo la sala
+Joining the lobby	Entrando en la sala
+Close the lobby? 	¿Cerrar la sala?
+Leave the lobby? 	¿Salir de la sala?
+Call off the tournament? 	¿Cancelar el torneo?
+Player %d	Jugador %d
+Spectator %d	Espectador %d
+Move to 	Mover a
+, owner	, dueño
+, ready	, listo
+Final	Final
+Semifinal	Semifinal
+Quarterfinal	Cuartos de final
+Back to the Lobby	Volver a la sala
+%d ENTRANTS	%d PARTICIPANTES
+BYE	PASA
+DISCONNECTED %d:%02d	DESCONECTADO %d:%02d
+LEFT	SE FUE
+CHAMPION	CAMPEÓN
+FINAL	FINAL
+THE TWO GAMES DISAGREE ON THIS MATCH: CHOOSE THE WINNER	LOS DOS JUEGOS NO COINCIDEN EN ESTE COMBATE: ELIGE AL GANADOR
+THE OWNER IS CHOOSING THE WINNER	EL DUEÑO ESTÁ ELIGIENDO AL GANADOR
+%s is the champion! Congratulations!	¡%s es el campeón! ¡Enhorabuena!
+The tournament is over.	El torneo ha terminado.
+New Tournament draws another of the player places.	«Nuevo torneo» sortea otro cuadro con los puestos de jugador.
+Waiting for the next match...	Esperando el siguiente combate...
+%s vs %s	%s contra %s
+The two games disagree on this match: choose the winner.	Los dos juegos no coinciden en este combate: elige al ganador.
+The owner is choosing the winner.	El dueño está eligiendo al ganador.
+Now: %s vs %s	Ahora: %s contra %s
+Next: %s vs %s	Siguiente: %s contra %s
+Waiting for %s to come back.	Esperando a que vuelva %s.
+Start it when both are here!	¡Empiézalo cuando estén los dos!
+The owner starts it.	Lo empieza el dueño.
+Choose the winner: 	Elige al ganador:
+No code: the others type your address and this port on Join by Address. Left / right, L1 / R1 change it.	Sin código: los demás escriben tu dirección y este puerto en «Por dirección». Izquierda / derecha y L1 / R1 lo cambian.
+Your lobby gets a code: give it to your friends, they type it on Join. Set the rules on its page!	Tu sala recibe un código: dáselo a tus amigos y que lo escriban en «Unirse». ¡Las reglas se ponen en su página!
+Enter the lobby's code, or Paste the one they sent you! Then Join: to play, or to watch from the stands.	Escribe el código de la sala o pega el que te enviaron. Luego «Unirse»: para jugar o para mirar desde la grada.
+Type the lobby owner's address, and :port if it is not 7000. Then Join!	Escribe la dirección del dueño de la sala y :puerto si no es 7000. ¡Luego «Unirse»!
+Here we go! The match is starting!	¡Allá vamos! ¡El combate empieza!
+Looking for a worthy challenger... Warm up in Training meanwhile!	Buscando un rival digno... ¡Calienta en el entrenamiento mientras tanto!
+Sorry! Quick match is for the game straight off the disc. Modded? Play your friends in a lobby!	¡Lo siento! La búsqueda rápida es para el juego tal como viene en el disco. ¿Con mods? ¡Juega con tus amigos en una sala!
+Warm up at the tournament while we search! Pick yourself and a sparring partner.	¡Calienta en el torneo mientras buscamos! Elige tu luchador y un compañero de entrenamiento.
+Auto: rivals near you first. A region: players there first, everyone after 40 s. Anywhere: the fastest.	Automática: primero rivales cercanos. Una región: primero los de allí, todos tras 40 s. Cualquiera: lo más rápido.
+Pick a battle and we'll find you a rival! No time limit, and the game runs a little faster.	¡Elige un combate y te buscamos rival! Sin límite de tiempo, y el juego va un poco más rápido.
+Pick your letters, then Done! Square deletes, Start finishes.	¡Elige tus letras y luego «Hecho»! Cuadrado borra, Start termina.
+Knocking at the lobby's door...	Llamando a la puerta de la sala...
+Opening your lobby! The others join it with your address.	¡Abriendo tu sala! Los demás entran con tu dirección.
+Opening your lobby! The others join it with its code.	¡Abriendo tu sala! Los demás entran con su código.
+You are out of that lobby. OK takes you back to the online menu.	Ya no estás en esa sala. «Aceptar» te devuelve al menú online.
+Type a line for everyone in the lobby, then Done! Start sends it too.	Escribe un mensaje para todos en la sala y luego «Hecho». Start también lo envía.
+Welcome to the lobby! Its owner picks who plays and starts the match. Chat while you wait!	¡Bienvenido a la sala! El dueño elige quién juega y empieza el combate. ¡Chatea mientras esperas!
+Tournament: Entrants sets the player places. Move people into them (you too, to play), then Start Tournament!	Torneo: «Participantes» fija los puestos de jugador. Mueve a la gente a ellos (a ti también para jugar) y luego «Empezar torneo».
+Your lobby is open! Give the others its code: they type it on Join. Then put two of you in 1P and 2P.	¡Tu sala está abierta! Da su código a los demás: lo escriben en «Unirse». Luego pon a dos en 1P y 2P.
+Your lobby is open! The others join with your address and port (Join by Address). Then 1P and 2P.	¡Tu sala está abierta! Los demás entran con tu dirección y puerto («Por dirección»). Luego 1P y 2P.
+Tenkaichi Budokai Online	Batalla Online
+New Lobby	Nueva sala
+Searching	Buscando
+Join by Address	Por dirección
+, soon	, pronto
+Your rival is here! The match begins.	¡Tu rival ha llegado! Empieza el combate.
+ Your rival is from 	 Tu rival es de
+Quick match, teams: searching	Búsqueda rápida, equipos: buscando
+Quick match, one on one: searching	Búsqueda rápida, uno contra uno: buscando
+Joining lobby 	Entrando en la sala
+Battle: teams	Combate: equipos
+Battle: one on one	Combate: uno contra uno
+Region: 	Región:
+You: 	Tú:
+Partner: 	Compañero:
+Start training	Empezar a entrenar
+No quick match. Quick match needs the original disc's data; with friends, both need the same data.	Sin búsqueda rápida. La búsqueda rápida necesita los datos del disco original; con amigos, los dos necesitan los mismos datos.
+Name: 	Nombre:
+Code: 	Código:
+Address: 	Dirección:
+Chat: 	Chat:
+Searching for a rival...  %d:%02d	Buscando un rival...  %d:%02d
+Quick Match: 	Búsqueda rápida:
+PLAYER 1	JUGADOR 1
+PLAYER 2	JUGADOR 2
+SPLIT SCREEN	PANTALLA DIVIDIDA
+Spectating %s vs %s	Mirando %s contra %s
+CATCHING UP WITH THE MATCH... %d%%	ALCANZANDO EL COMBATE... %d%%
+NO LONGER THE PLAYERS' FIGHT (SINCE FRAME %d)	YA NO ES EL COMBATE DE LOS JUGADORES (DESDE EL FOTOGRAMA %d)
+VIEW: 	VISTA:
+   R1: CHANGE   START: MENU	   R1: CAMBIAR   START: MENÚ
+Player 2	Jugador 2
+Split Screen	Pantalla dividida
+Player 1	Jugador 1
+Stop Watching	Dejar de mirar
+Close the Lobby	Cerrar la sala
+Leave the Lobby	Salir de la sala
+Your screen only: the fight goes on	Solo tu pantalla: el combate sigue
+Continue	Continuar
+View: 	Vista:
+Give the Lobby	Ceder la sala
+%s is now in charge of the lobby	%s manda ahora en la sala
+Series	Serie
+NO SERIES	SIN SERIE
+FT%d (BEST OF %d)	FT%d (MEJOR DE %d)
+A TOURNAMENT HAS NO SERIES	UN TORNEO NO LLEVA SERIE
+Find players, see who is online and chat with your friends!	Busca jugadores, mira quién está en línea y chatea con tus amigos.
+Your player card: name, icon, country, colour, title and account.	Tu tarjeta de jugador: nombre, icono, país, color, título y cuenta.
+The menu's language, the buttons shown, the look, the effects and your view in online fights.	El idioma del menú, los botones, el estilo, los efectos y tu vista en los combates online.
+Options	Opciones
+Language	Idioma
+Buttons	Botones
+Menu Look	Estilo del menú
+Effects	Efectos
+Online View	Vista online
+The language of the online menu.	El idioma del menú online.
+The buttons these screens show: your controller's, or the keyboard's keys.	Los botones que muestran estas pantallas: los de tu mando o las teclas.
+How the online menu looks: the classic one, DBZ or DB GT.	El aspecto del menú online: clásico, DBZ o DB GT.
+The menu's animations: high, low or off.	Las animaciones del menú: alto, bajo o desactivado.
+What you see in online fights: your own side on the whole screen, or both. Your rival's screen does not change.	Lo que ves en los combates online: tu lado en toda la pantalla o los dos. La del rival no cambia.
+TEAM VS TEAM	EQUIPO VS EQUIPO
+3 VS 3, ONE EACH	3 VS 3, UNO CADA UNO
+Z TEAM	EQUIPO Z
+SUPER TEAM	EQUIPO SUPER
+Z Team, %d	Equipo Z, %d
+Super Team, %d	Equipo Super, %d
+EACH TEAM NEEDS A PLAYER AT LEAST	CADA EQUIPO NECESITA AL MENOS UN JUGADOR
+TEAM VS TEAM IS ALWAYS THREE AGAINST THREE	EQUIPO VS EQUIPO ES SIEMPRE TRES CONTRA TRES
+Team vs Team: three players a side, each with a fighter. Choose a name and Move to change their team. Then Start Match!	Equipo vs Equipo: tres por lado, cada uno con su luchador. Elige un nombre y «Mover» para cambiarlo de equipo.
+Measuring...	Midiendo...
+Not measured	Sin medir
+Very good	Muy buena
+Far away	Lejana
+A little unstable	Algo inestable
+Slow PC	Su PC va lento
+Very far away	Muy lejana
+Cutting out	Con cortes
+The connection is being measured: a few seconds.	Se está midiendo la conexión: unos segundos.
+Their game does not have this version yet. You can fight all the same.	Su juego aún no tiene esta versión. Podéis pelear igual.
+All set to fight!	¡Todo listo para pelear!
+Steady. You may notice a little delay because of the distance.	Es estable. Puede notarse un poco de retraso por la distancia.
+The fight may skip now and then. A cable is better than Wi-Fi.	La pelea puede dar algún salto. Mejor con cable que con wifi.
+The line is fine, but their PC does not keep up: lower the graphics in F1.	La línea va bien, pero su PC no llega: que baje los gráficos en F1.
+The delay will be noticed in the fight because of the distance.	El retraso se notará en la pelea por la distancia.
+The data comes in bursts: try a network cable, and no downloads.	Los datos llegan a saltos: probad con cable y sin descargas.
+Ping %d ms   Variation %d ms   Data lost %d%%	Ping %d ms   Variación %d ms   Datos perdidos %d%%
+The connection with %s cuts out	La conexión con %s tiene cortes
+The fight may skip. Start all the same?	La pelea puede dar saltos. ¿Empezar igualmente?
+Fight Anyway	Pelear igual
+Format	Formato
+NORMAL	NORMAL
+THE FORMAT CANNOT CHANGE DURING A TOURNAMENT	EL FORMATO NO PUEDE CAMBIAR DURANTE UN TORNEO
+THE SERIES CANNOT CHANGE DURING A TOURNAMENT	LA SERIE NO PUEDE CAMBIAR DURANTE UN TORNEO
+FCR (FORMAT WITH RULES)	FCR (FORMATO CON REGLAS)
+FCR: no Speed Booster. Whoever slips a life burst with an image skill has no Blast 2 or Ultimate for 2 seconds.	FCR: sin Speed Booster. Quien escape de la quitada de vida con una habilidad de imagen se queda 2 segundos sin poderes.
+Ranked	Clasificatorio
+Rankings	Clasificación
+Competitive Profile	Perfil competitivo
+Ranked battles: three fighters each, best of three. Climb the ranks and see the rankings!	Combates clasificatorios: tres luchadores cada uno, al mejor de tres. ¡Sube de rango y mira la clasificación!

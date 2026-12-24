@@ -1,0 +1,116 @@
+<!DOCTYPE html><html><body style="margin:0;background:#f0f"><pre id="o" style="display:none"></pre><canvas id="dbg"></canvas><script>
+// (PAL port v40) The battle's pause menu from the player's own pictures: p_frame.png (the window), p_sel.png (the chosen
+// row), p_rows.png (the other rows). They are drawn a little in perspective: each piece is straightened here (moved up or
+// down column by column, so that its top and bottom edges run level), and the words, the title and another console's
+// buttons are taken out (the game writes its own, in the player's language, with the PlayStation's buttons). Out:
+// pz_frame, pz_row, pz_row_sel, pz_icons (the rows' icons, white, tinted by the game). Opened with ?debug, it shows them.
+const load = (f) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = f; });
+const cv = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const pix = (img) => { const c = cv(img.width, img.height), g = c.getContext("2d"); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
+// columns x0..x1 of a picture, each moved so that its top line (top(x)) lands on row T and its bottom line on B; rows
+// ya..yb of the result
+function warp(src, x0, x1, top, bot, T, B, ya, yb) {
+  const W = src.width, H = src.height, s = src.data, o = new ImageData(x1 - x0, yb - ya);
+  for (let x = x0; x < x1; x++) {
+    const t = top(x), k = (bot(x) - t) / (B - T);
+    for (let y = ya; y < yb; y++) {
+      const sy = t + (y - T) * k, y0 = Math.floor(sy), f = sy - y0, oi = ((y - ya) * o.width + (x - x0)) * 4;
+      const a = (Math.max(0, Math.min(H - 1, y0)) * W + x) * 4, b = (Math.max(0, Math.min(H - 1, y0 + 1)) * W + x) * 4;
+      for (let c = 0; c < 4; c++) o.data[oi + c] = s[a + c] * (1 - f) + s[b + c] * f;
+    }
+  }
+  return o;
+}
+const line = (xa, ya, xb, yb) => (x) => ya + (yb - ya) * (x - xa) / (xb - xa);
+// box x0..x1 x y0..y1 filled with columns copied from cx0..cx1 (repeated)
+function tile(d, x0, x1, y0, y1, cx0, cx1) {
+  const W = d.width, p = d.data;
+  for (let x = x0; x < x1; x++) {
+    const sx = cx0 + ((x - x0) % (cx1 - cx0));
+    for (let y = y0; y < y1; y++) for (let k = 0; k < 4; k++) p[(y * W + x) * 4 + k] = p[(y * W + sx) * 4 + k];
+  }
+}
+// box filled across each row from its column left of it (x0 - 1) to its column right of it (x1)
+function hfill(d, x0, x1, y0, y1) {
+  const W = d.width, p = d.data;
+  for (let y = y0; y < y1; y++) {
+    const a = (y * W + x0 - 1) * 4, b = (y * W + x1) * 4;
+    for (let x = x0; x < x1; x++) {
+      const t = (x - x0 + 1) / (x1 - x0 + 1), o = (y * W + x) * 4;
+      for (let k = 0; k < 4; k++) p[o + k] = p[a + k] * (1 - t) + p[b + k] * t;
+    }
+  }
+}
+// clears a box
+function clear(d, x0, x1, y0, y1) {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) d.data[(y * d.width + x) * 4 + 3] = 0;
+}
+// box filled down each column from its row above (y0 - 1) to its row below (y1)
+function vfill(d, x0, x1, y0, y1) {
+  const W = d.width, p = d.data;
+  for (let x = x0; x < x1; x++) {
+    const a = ((y0 - 1) * W + x) * 4, b = (y1 * W + x) * 4;
+    for (let y = y0; y < y1; y++) {
+      const t = (y - y0 + 1) / (y1 - y0 + 1), o = (y * W + x) * 4;
+      for (let k = 0; k < 4; k++) p[o + k] = p[a + k] * (1 - t) + p[b + k] * t;
+    }
+  }
+}
+// an icon out of its row: alpha from how far a pixel stands out (`key`), its light kept as grey; into a 64 x 64 cell
+function icon(d, x0, y0, x1, y1, key) {
+  const c = cv(64, 64), g = c.getContext("2d"), w = x1 - x0, h = y1 - y0, t = cv(w, h), tg = t.getContext("2d"), o = tg.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = ((y0 + y) * d.width + x0 + x) * 4, r = d.data[i], gg = d.data[i + 1], b = d.data[i + 2];
+    const a = Math.max(0, Math.min(1, key(r, gg, b))), l = Math.min(255, 70 + 0.9 * (0.3 * r + 0.55 * gg + 0.15 * b)), j = (y * w + x) * 4;
+    o.data[j] = o.data[j + 1] = o.data[j + 2] = l; o.data[j + 3] = 255 * a * d.data[i + 3] / 255;
+  }
+  tg.putImageData(o, 0, 0);
+  const s = Math.min(60 / w, 60 / h);
+  g.drawImage(t, 32 - w * s / 2, 32 - h * s / 2, w * s, h * s);
+  return c;
+}
+const lum = (r, g, b) => (0.3 * r + 0.55 * g + 0.15 * b - 105) / 70;
+const toCanvas = (d) => { const c = cv(d.width, d.height); c.getContext("2d").putImageData(d, 0, 0); return c; };
+(async () => {
+  const fr = await load("p_frame.png"), sel = await load("p_sel.png"), rows = await load("p_rows.png");
+  const out = {};
+  // the window: straightened (its top edge 117 -> 130 and bottom 681 -> 657 across), columns 80..736, rows 60..720
+  const f = warp(pix(fr), 80, 736, line(150, 117, 650, 130), line(258, 681, 583, 657), 117, 681, 60, 720);
+  const dpad = icon(f, 172, 589, 197, 614, lum); // (the pad's cross of "navigate", before the buttons go)
+  tile(f, 158, 512, 64, 97, 512, 535); // the title: the window's top edge under it again, nothing above it
+  clear(f, 158, 512, 0, 64);
+  vfill(f, 142, 284, 97, 115);         // the two labels under it
+  vfill(f, 394, 530, 97, 115);
+  vfill(f, 284, 394, 97, 112);         // (the title's shadow between them)
+  hfill(f, 170, 515, 582, 616);        // the other console's buttons at the foot
+  out.pz_frame = toCanvas(f);
+  // a row: the second of the five (the words of "back to the duel menu"), straightened, its icon and words replaced
+  // by the clean stretch after them
+  const R = pix(rows), lines = [[290, 287, 346, 339], [357, 349, 413, 401], [425, 412, 481, 463], [492, 474, 548, 525], [560, 536, 616, 588]];
+  const rowAt = (k) => warp(R, 140, 682, line(175, lines[k][0], 650, lines[k][1]), line(175, lines[k][2], 650, lines[k][3]), 5, 61, 0, 66);
+  const icons = [];
+  const S = pix(sel);
+  icons.push(icon(S, 161, 230, 215, 270, (r, g, b) => (g - 125) / 60));
+  for (let k = 0; k < 5; k++) icons.push(icon(rowAt(k), 25, 7, 78, 59, lum));
+  icons.push(dpad);
+  const row = rowAt(1);
+  hfill(row, 24, 404, 0, 66);
+  out.pz_row = toCanvas(row);
+  // the chosen row: its fists and words replaced by the plain gold after them
+  const s2 = warp(S, 112, 700, () => 224, () => 277, 30, 83, 0, 110);
+  tile(s2, 38, 336, 0, 110, 340, 341); // (one column across: the plate's light runs along it, not across)
+  out.pz_row_sel = toCanvas(s2);
+  const ic = cv(64 * icons.length, 64), icg = ic.getContext("2d");
+  icons.forEach((c, k) => icg.drawImage(c, 64 * k, 0));
+  out.pz_icons = ic;
+  if (location.search.includes("debug")) {
+    const d = document.getElementById("dbg"); d.width = 1300; d.height = 900; const g = d.getContext("2d");
+    g.drawImage(out.pz_frame, 0, 0); g.drawImage(out.pz_row, 680, 0); g.drawImage(out.pz_row_sel, 680, 100); g.drawImage(ic, 680, 240);
+    g.fillStyle = "#123"; g.fillRect(680, 320, 7 * 64, 64); g.drawImage(ic, 680, 320);
+    return;
+  }
+  const res = {};
+  for (const k in out) res[k] = out[k].toDataURL("image/png");
+  document.getElementById("o").textContent = JSON.stringify(res);
+})();
+</script></body></html>

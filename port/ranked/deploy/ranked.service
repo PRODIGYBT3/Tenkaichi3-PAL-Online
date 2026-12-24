@@ -1,0 +1,29 @@
+[Unit]
+Description=Ranked service
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=ranked
+Environment=DATA_DIR=/var/lib/ranked BIND=127.0.0.1 TRUST_PROXY=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/ranked/server.py
+Restart=always
+RestartSec=2
+MemoryMax=200M
+TasksMax=16
+LimitNOFILE=4096
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

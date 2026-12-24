@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Clasificatorio</title>
+<style>body{font:15px sans-serif;margin:1rem;background:#14122a;color:#eee}table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid #444;text-align:left}button,input{font:inherit;padding:4px 10px;margin:2px}pre{white-space:pre-wrap}</style>
+<h1>Clasificatorio: panel</h1><p><input id="k" type="password" placeholder="ADMIN_KEY" autocomplete="off">
+<button data-v="status">Estado</button><button data-v="players">Jugadores</button><button data-v="matches">Partidas</button><button data-v="review">Por revisar</button><button data-v="odd">Sospechosas</button><button data-v="flags">Avisos</button><button data-v="backup">Copia ahora</button>
+<input id="q" placeholder="buscar nombre"></p><pre id="m"></pre><div id="o"></div>
+<script>
+const $=i=>document.getElementById(i);
+async function call(w,b){const r=await fetch('/admin/'+w,{method:'POST',headers:{'X-Admin-Key':$('k').value},body:JSON.stringify(b||{})});const j=await r.json();if(!r.ok)throw j.error;return j}
+function btn(t,f){const b=document.createElement('button');b.textContent=t;b.onclick=async()=>{if(!confirm(t+'?'))return;try{const r=await f();$('m').textContent=r.password?'Contraseña nueva (se muestra una vez): '+r.password:'Hecho'}catch(e){$('m').textContent='Error: '+e}};return b}
+function table(rows,acts){$('o').textContent='';if(!rows.length){$('o').textContent='Nada';return}const t=document.createElement('table'),h=t.insertRow();const ks=Object.keys(rows[0]);for(const k of ks){const c=document.createElement('th');c.textContent=k;h.append(c)}
+for(const r of rows){const l=t.insertRow();for(const k of ks){let v=r[k];if(['made','ended','seen','cooldown'].includes(k)&&v)v=new Date(v*1000).toLocaleString();l.insertCell().textContent=v??''}const c=l.insertCell();for(const b of acts(r))c.append(b)}$('o').append(t)}
+async function view(v){$('m').textContent='';try{
+if(v=='status'||v=='backup'){const r=await call(v);$('o').textContent='';$('m').textContent=JSON.stringify(r,null,1)}
+else if(v=='players')table((await call('players',{q:$('q').value})).rows,r=>[btn(r.banned?'Quitar bloqueo':'Bloquear',()=>call('ban',{player:r.id,on:!r.banned})),btn('Nueva contraseña',()=>call('password',{player:r.id}))]);
+else if(v=='flags')table((await call('flags')).rows,()=>[]);
+else table((await call('matches',{odd:v=='odd',review:v=='review'})).rows,r=>r.state=='play'?[]:[btn('Gana '+(r.n0||'1'),()=>call('correct',{match:r.id,winner:0})),btn('Gana '+(r.n1||'2'),()=>call('correct',{match:r.id,winner:1})),btn('Anular',()=>call('correct',{match:r.id,winner:null}))])
+}catch(e){$('m').textContent='Error: '+e}}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
+</script></html>

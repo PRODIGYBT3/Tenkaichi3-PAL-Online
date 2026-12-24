@@ -1,0 +1,203 @@
+# The countries of the online profile (PAL port): code, Spanish name, English name, the flag (simplified, drawn by
+# code: port/tbo/src/cosmic_assets.html drawFlag). Index = line order (0 is "no country"); the setting net_country and
+# the byte sent with the name keep that index, so new countries go at the END only.
+--	Sin país	No country	s:#2a2350|band:#3a3266:.45:.1
+AF	Afganistán	Afghanistan	v:#000000,#d32011,#007a36
+AL	Albania	Albania	s:#e41e20|star:#000000:.5:1.4
+DE	Alemania	Germany	h:#000000,#dd0000,#ffce00
+AD	Andorra	Andorra	v:#10069f,#fedf00,#d50032
+AO	Angola	Angola	h:#cc092f,#000000|star:#ffcb00:.5:1
+AG	Antigua y Barbuda	Antigua and Barbuda	h:#000000,#0072c6,#ffffff|tri:#ce1126:.5
+SA	Arabia Saudí	Saudi Arabia	s:#006c35|band:#ffffff:.6:.06
+DZ	Argelia	Algeria	v:#006633,#ffffff|crescent:#d21034:.52:#ffffff
+AR	Argentina	Argentina	h:#74acdf,#ffffff,#74acdf|disc:#f6b40e:.5:.12
+AM	Armenia	Armenia	h:#d90012,#0033a0,#f2a800
+AU	Australia	Australia	s:#012169|canton:#c8102e:.45:.5|star:#ffffff:.7:1.1
+AT	Austria	Austria	h:#ed2939,#ffffff,#ed2939
+AZ	Azerbaiyán	Azerbaijan	h:#00b5e2,#ef3340,#509e2f
+BS	Bahamas	Bahamas	h:#00abc9,#fae042,#00abc9|tri:#000000:.4
+BD	Bangladés	Bangladesh	s:#006a4e|disc:#f42a41:.45:.3
+BB	Barbados	Barbados	v:#00267f,#ffc726,#00267f
+BH	Baréin	Bahrain	s:#ce1126|vband:#ffffff:0:.3
+BE	Bélgica	Belgium	v:#000000,#fdda24,#ef3340
+BZ	Belice	Belize	hw:#ce1126*1,#003f87*8,#ce1126*1|disc:#ffffff:.5:.3
+BJ	Benín	Benin	h:#fcd116,#e8112d|vband:#008751:0:.4
+BY	Bielorrusia	Belarus	hw:#c8313e*2,#4aa657*1|vband:#ffffff:0:.12
+MM	Birmania	Myanmar	h:#fecb00,#34b233,#ea2839|star:#ffffff:.5:1.6
+BO	Bolivia	Bolivia	h:#d52b1e,#f9e300,#007934
+BA	Bosnia y Herzegovina	Bosnia and Herzegovina	s:#002395|tri:#fecb00:.6
+BW	Botsuana	Botswana	hw:#75aadb*4,#ffffff*1,#000000*2,#ffffff*1,#75aadb*4
+BR	Brasil	Brazil	s:#009c3b|disc:#ffdf00:.5:.42|disc:#002776:.5:.22
+BN	Brunéi	Brunei	s:#f7e017|diag:#ffffff|disc:#cf1126:.5:.18
+BG	Bulgaria	Bulgaria	h:#ffffff,#00966e,#d62612
+BF	Burkina Faso	Burkina Faso	h:#ef2b2d,#009e49|star:#fcd116:.5:1
+BI	Burundi	Burundi	s:#1eb53a|gcross:#ffffff|disc:#ffffff:.5:.24|disc:#ce1126:.5:.18
+BT	Bután	Bhutan	s:#ffd520|diag:#ff4e12
+CV	Cabo Verde	Cape Verde	s:#003893|band:#ffffff:.55:.14|band:#cf2027:.6:.04
+KH	Camboya	Cambodia	hw:#032ea1*1,#e00025*2,#032ea1*1|disc:#ffffff:.5:.18
+CM	Camerún	Cameroon	v:#007a5e,#ce1126,#fcd116|star:#fcd116:.5:.9
+CA	Canadá	Canada	v:#ff0000,#ffffff,#ffffff,#ff0000|star:#ff0000:.5:1.2
+QA	Catar	Qatar	s:#8a1538|vband:#ffffff:0:.3
+TD	Chad	Chad	v:#002664,#fecb00,#c60c30
+CZ	Chequia	Czechia	h:#ffffff,#d7141a|tri:#11457e:.5
+CL	Chile	Chile	h:#ffffff,#d52b1e|canton:#0039a6:.34:.5|star:#ffffff:.17:.9
+CN	China	China	s:#de2910|star:#ffde00:.18:1.6
+CY	Chipre	Cyprus	s:#ffffff|disc:#d57800:.5:.2
+CO	Colombia	Colombia	hw:#fcd116*2,#003893*1,#ce1126*1
+KM	Comoras	Comoros	h:#ffc61e,#ffffff,#ce1126,#3a75c4|tri:#3d8e33:.4
+KP	Corea del Norte	North Korea	hw:#024fa2*1,#ffffff*.2,#ed1c27*3,#ffffff*.2,#024fa2*1|disc:#ffffff:.35:.2
+KR	Corea del Sur	South Korea	s:#ffffff|disc:#cd2e3a:.5:.24|band:#ffffff:.5:.0
+CI	Costa de Marfil	Ivory Coast	v:#f77f00,#ffffff,#009e60
+CR	Costa Rica	Costa Rica	hw:#002b7f*1,#ffffff*1,#ce1126*2,#ffffff*1,#002b7f*1
+HR	Croacia	Croatia	h:#ff0000,#ffffff,#171796|disc:#ff0000:.5:.16
+CU	Cuba	Cuba	s:#ffffff|stripes:#002a8f:5|tri:#cf142b:.42|star:#ffffff:.14:.9
+DK	Dinamarca	Denmark	s:#c8102e|cross:#ffffff:.36
+DM	Dominica	Dominica	s:#006b3f|gcross:#fcd116|disc:#d41c30:.5:.22
+EC	Ecuador	Ecuador	hw:#ffdd00*2,#034ea2*1,#ed1c24*1|disc:#8a6d2b:.5:.13
+EG	Egipto	Egypt	h:#ce1126,#ffffff,#000000|disc:#c09300:.5:.1
+SV	El Salvador	El Salvador	h:#0047ab,#ffffff,#0047ab|disc:#ffd700:.5:.09
+AE	Emiratos Árabes Unidos	United Arab Emirates	h:#00732f,#ffffff,#000000|vband:#ff0000:0:.25
+ER	Eritrea	Eritrea	h:#12ad2b,#4189dd|tri:#ea0437:1
+SK	Eslovaquia	Slovakia	h:#ffffff,#0b4ea2,#ee1c25|disc:#ee1c25:.32:.2
+SI	Eslovenia	Slovenia	h:#ffffff,#005da4,#ed1c24|disc:#005da4:.3:.16
+ES	España	Spain	hw:#aa151b*1,#f1bf00*2,#aa151b*1
+US	Estados Unidos	United States	s:#ffffff|stripes:#b22234:13|canton:#3c3b6e:.42:.54
+EE	Estonia	Estonia	h:#0072ce,#000000,#ffffff
+SZ	Esuatini	Eswatini	hw:#3e5eb9*1,#ffd900*.3,#b10c0c*2,#ffd900*.3,#3e5eb9*1|disc:#ffffff:.5:.16
+ET	Etiopía	Ethiopia	h:#078930,#fcdd09,#da121a|disc:#0f47af:.5:.22|star:#fcdd09:.5:.9
+PH	Filipinas	Philippines	h:#0038a8,#ce1126|tri:#ffffff:.45|star:#fcd116:.15:.8
+FI	Finlandia	Finland	s:#ffffff|cross:#002f6c:.36
+FJ	Fiyi	Fiji	s:#68bfe5|canton:#012169:.45:.5
+FR	Francia	France	v:#0055a4,#ffffff,#ef4135
+GA	Gabón	Gabon	h:#009e60,#fcd116,#3a75c4
+GM	Gambia	Gambia	hw:#ce1126*6,#ffffff*1,#0c1c8c*4,#ffffff*1,#3a7728*6
+GE	Georgia	Georgia	s:#ffffff|gcross:#ff0000
+GH	Ghana	Ghana	h:#ce1126,#fcd116,#006b3f|star:#000000:.5:1
+GD	Granada	Grenada	s:#ce1126|band:#fcd116:.15:.7|disc:#007a5e:.5:.25
+GR	Grecia	Greece	s:#ffffff|stripes:#0d5eaf:9|canton:#0d5eaf:.38:.56|gcross:#0d5eaf
+GT	Guatemala	Guatemala	v:#4997d0,#ffffff,#4997d0|disc:#6ab547:.5:.13
+GN	Guinea	Guinea	v:#ce1126,#fcd116,#009460
+GQ	Guinea Ecuatorial	Equatorial Guinea	h:#3e9a00,#ffffff,#e32118|tri:#0073ce:.3
+GW	Guinea-Bisáu	Guinea-Bissau	h:#fcd116,#009e49|vband:#ce1126:0:.33|star:#000000:.16:.8
+GY	Guyana	Guyana	s:#009e49|tri:#fcd116:1|tri:#ce1126:.5
+HT	Haití	Haiti	h:#00209f,#d21034|disc:#ffffff:.5:.14
+HN	Honduras	Honduras	h:#0073cf,#ffffff,#0073cf|star:#0073cf:.5:.6
+HU	Hungría	Hungary	h:#ce2939,#ffffff,#477050
+IN	India	India	h:#ff9933,#ffffff,#138808|disc:#000080:.5:.1
+ID	Indonesia	Indonesia	h:#ce1126,#ffffff
+IQ	Irak	Iraq	h:#ce1126,#ffffff,#000000|star:#007a3d:.5:.6
+IR	Irán	Iran	h:#239f40,#ffffff,#da0000|disc:#da0000:.5:.1
+IE	Irlanda	Ireland	v:#169b62,#ffffff,#ff883e
+IS	Islandia	Iceland	s:#02529c|cross:#ffffff:.36|cross:#dc1e35:.36
+MH	Islas Marshall	Marshall Islands	s:#003893|diag:#ffffff|star:#ffffff:.22:1
+SB	Islas Salomón	Solomon Islands	s:#0051ba|diag:#fcd116
+IL	Israel	Israel	hw:#ffffff*1,#0038b8*1,#ffffff*4,#0038b8*1,#ffffff*1|star:#0038b8:.5:1
+IT	Italia	Italy	v:#009246,#ffffff,#ce2b37
+JM	Jamaica	Jamaica	s:#009b3a|diag:#fed100|tri:#000000:.45
+JP	Japón	Japan	s:#ffffff|disc:#bc002d:.5:.3
+JO	Jordania	Jordan	h:#000000,#ffffff,#007a3d|tri:#ce1126:.45
+KZ	Kazajistán	Kazakhstan	s:#00afca|disc:#fec50c:.5:.2
+KE	Kenia	Kenya	hw:#000000*3,#ffffff*.4,#bb0000*3,#ffffff*.4,#006600*3|disc:#bb0000:.5:.24
+KG	Kirguistán	Kyrgyzstan	s:#e8112d|disc:#ffef00:.5:.26
+KI	Kiribati	Kiribati	h:#ce1126,#003f87|disc:#fcd116:.5:.16
+KW	Kuwait	Kuwait	h:#007a3d,#ffffff,#ce1126|tri:#000000:.3
+LA	Laos	Laos	hw:#ce1126*1,#002868*2,#ce1126*1|disc:#ffffff:.5:.2
+LS	Lesoto	Lesotho	hw:#00209f*3,#ffffff*4,#009543*3
+LV	Letonia	Latvia	hw:#9e3039*2,#ffffff*1,#9e3039*2
+LB	Líbano	Lebanon	hw:#ed1c24*1,#ffffff*2,#ed1c24*1|star:#00a651:.5:1
+LR	Liberia	Liberia	s:#ffffff|stripes:#bf0a30:11|canton:#002868:.36:.46
+LY	Libia	Libya	hw:#e70013*1,#000000*2,#239e46*1|crescent:#ffffff:.48:#000000
+LI	Liechtenstein	Liechtenstein	h:#002b7f,#ce1126|star:#ffd83d:.25:.8
+LT	Lituania	Lithuania	h:#fdb913,#006a44,#c1272d
+LU	Luxemburgo	Luxembourg	h:#ed2939,#ffffff,#00a1de
+MK	Macedonia del Norte	North Macedonia	s:#d20000|disc:#ffe600:.5:.3
+MG	Madagascar	Madagascar	h:#fc3d32,#007e3a|vband:#ffffff:0:.33
+MY	Malasia	Malaysia	s:#ffffff|stripes:#cc0001:14|canton:#010066:.5:.57|star:#ffcc00:.3:.8
+MW	Malaui	Malawi	h:#000000,#ce1126,#339e35|disc:#ce1126:.5:.12
+MV	Maldivas	Maldives	s:#d21034|band:#007e3a:.25:.5|crescent:#ffffff:.5:#007e3a
+ML	Malí	Mali	v:#14b53a,#fcd116,#ce1126
+MT	Malta	Malta	v:#ffffff,#cf142b
+MA	Marruecos	Morocco	s:#c1272d|star:#006233:.5:1.2
+MU	Mauricio	Mauritius	h:#ea2839,#1a206d,#ffd500,#00a551
+MR	Mauritania	Mauritania	s:#00a95c|band:#d01c1f:0:.18|band:#d01c1f:.82:.18|star:#ffd700:.5:.8
+MX	México	Mexico	v:#006847,#ffffff,#ce1126|disc:#8c5a2b:.5:.12
+FM	Micronesia	Micronesia	s:#75b2dd|star:#ffffff:.5:1
+MD	Moldavia	Moldova	v:#0046ae,#ffd200,#cc092f|disc:#b07e3c:.5:.14
+MC	Mónaco	Monaco	h:#ce1126,#ffffff
+MN	Mongolia	Mongolia	v:#c4272f,#015197,#c4272f|star:#f9cf02:.17:.8
+ME	Montenegro	Montenegro	s:#c40308|band:#d4af3a:0:.06|band:#d4af3a:.94:.06|disc:#d4af3a:.5:.24
+MZ	Mozambique	Mozambique	hw:#007168*3,#ffffff*.4,#000000*3,#ffffff*.4,#fce100*3|tri:#d21034:.45
+NA	Namibia	Namibia	s:#003580|diag:#d21034|disc:#ffce00:.18:.12
+NR	Nauru	Nauru	s:#002b7f|band:#ffc61e:.45:.1|star:#ffffff:.2:.8
+NP	Nepal	Nepal	s:#ffffff|tri:#dc143c:.7
+NI	Nicaragua	Nicaragua	h:#0067c6,#ffffff,#0067c6|disc:#c9a227:.5:.1
+NE	Níger	Niger	h:#e05206,#ffffff,#0db02b|disc:#e05206:.5:.12
+NG	Nigeria	Nigeria	v:#008751,#ffffff,#008751
+NO	Noruega	Norway	s:#ba0c2f|cross:#ffffff:.36|cross:#00205b:.36
+NZ	Nueva Zelanda	New Zealand	s:#012169|canton:#c8102e:.45:.5|star:#cc142b:.75:1
+OM	Omán	Oman	h:#ffffff,#db161b,#008000|vband:#db161b:0:.28
+NL	Países Bajos	Netherlands	h:#ae1c28,#ffffff,#21468b
+PK	Pakistán	Pakistan	s:#01411c|vband:#ffffff:0:.25|crescent:#ffffff:.62:#01411c
+PW	Palaos	Palau	s:#4aadd6|disc:#ffde00:.44:.3
+PA	Panamá	Panama	s:#ffffff|canton:#d21034:.5:.5|band:#005293:.5:.5|vband:#ffffff:.5:.5|canton:#ffffff:.5:.5|star:#005293:.25:.8
+PG	Papúa Nueva Guinea	Papua New Guinea	s:#ce1126|diag:#000000
+PY	Paraguay	Paraguay	h:#d52b1e,#ffffff,#0038a8|disc:#ffffff:.5:.12
+PE	Perú	Peru	v:#d91023,#ffffff,#d91023
+PL	Polonia	Poland	h:#ffffff,#dc143c
+PT	Portugal	Portugal	v:#006600,#ff0000,#ff0000|disc:#ffff00:.4:.22
+GB	Reino Unido	United Kingdom	s:#012169|diag:#ffffff|gcross:#ffffff|gcross:#c8102e
+CF	República Centroafricana	Central African Republic	h:#003082,#ffffff,#289728,#ffce00|vband:#d21034:.45:.1
+CG	República del Congo	Republic of the Congo	s:#009543|diag:#fbde4a
+CD	República Democrática del Congo	DR Congo	s:#007fff|diag:#ce1021|star:#f7d618:.16:.8
+DO	República Dominicana	Dominican Republic	s:#ffffff|canton:#002d62:.45:.45|band:#ce1126:.55:.45|vband:#ce1126:.55:.45|canton:#002d62:.45:.45|gcross:#ffffff
+RW	Ruanda	Rwanda	hw:#20603d*2,#fad201*1,#00a1de*1
+RO	Rumanía	Romania	v:#002b7f,#fcd116,#ce1126
+RU	Rusia	Russia	h:#ffffff,#0039a6,#d52b1e
+WS	Samoa	Samoa	s:#ce1126|canton:#002b7f:.5:.5
+KN	San Cristóbal y Nieves	Saint Kitts and Nevis	s:#009e49|diag:#000000
+SM	San Marino	San Marino	h:#ffffff,#5eb6e4
+VC	San Vicente y las Granadinas	Saint Vincent and the Grenadines	v:#002674,#fcd022,#fcd022,#009e60
+LC	Santa Lucía	Saint Lucia	s:#65cfff|tri:#ffce00:1
+ST	Santo Tomé y Príncipe	Sao Tome and Principe	hw:#12ad2b*1,#ffce00*2,#12ad2b*1|tri:#d21034:.3
+SN	Senegal	Senegal	v:#00853f,#fdef42,#e31b23|star:#00853f:.5:.8
+RS	Serbia	Serbia	h:#c6363c,#0c4076,#ffffff|disc:#c6363c:.33:.18
+SC	Seychelles	Seychelles	h:#003f87,#fcd856,#d62828,#ffffff,#007a3d
+SL	Sierra Leona	Sierra Leone	h:#1eb53a,#ffffff,#0072c6
+SG	Singapur	Singapore	h:#ef3340,#ffffff|crescent:#ffffff:.2:#ef3340
+SY	Siria	Syria	h:#ce1126,#ffffff,#000000|star:#007a3d:.38:.6|star:#007a3d:.62:.6
+SO	Somalia	Somalia	s:#4189dd|star:#ffffff:.5:1.3
+LK	Sri Lanka	Sri Lanka	s:#ffb700|canton:#8d153a:1:1|vband:#005f56:.05:.12|vband:#ff5b00:.17:.12
+ZA	Sudáfrica	South Africa	h:#e03c31,#ffffff,#001489|band:#007749:.4:.2|tri:#000000:.36
+SD	Sudán	Sudan	h:#d21034,#ffffff,#000000|tri:#007229:.36
+SS	Sudán del Sur	South Sudan	hw:#000000*3,#ffffff*.5,#da121a*3,#ffffff*.5,#078930*3|tri:#0f47af:.4
+SE	Suecia	Sweden	s:#006aa7|cross:#fecc00:.36
+CH	Suiza	Switzerland	s:#da291c|gcross:#ffffff
+SR	Surinam	Suriname	hw:#377e3f*2,#ffffff*1,#b40a2d*4,#ffffff*1,#377e3f*2|star:#ecc81d:.5:.8
+TH	Tailandia	Thailand	hw:#a51931*1,#f4f5f8*1,#2d2a4a*2,#f4f5f8*1,#a51931*1
+TZ	Tanzania	Tanzania	s:#1eb53a|diag:#000000|tri:#00a3dd:0
+TJ	Tayikistán	Tajikistan	hw:#cc0000*2,#ffffff*3,#006600*2|disc:#f8c300:.5:.1
+TL	Timor Oriental	East Timor	s:#dc241f|tri:#ffc726:.5|tri:#000000:.33
+TG	Togo	Togo	h:#006a4e,#ffce00,#006a4e,#ffce00,#006a4e|canton:#d21034:.4:.6|star:#ffffff:.2:.7
+TO	Tonga	Tonga	s:#c10000|canton:#ffffff:.42:.5
+TT	Trinidad y Tobago	Trinidad and Tobago	s:#ce1126|diag:#000000
+TN	Túnez	Tunisia	s:#e70013|disc:#ffffff:.5:.3|crescent:#e70013:.48:#ffffff
+TM	Turkmenistán	Turkmenistan	s:#00843d|vband:#d22630:.18:.18
+TR	Turquía	Turkey	s:#e30a17|crescent:#ffffff:.4:#e30a17
+TV	Tuvalu	Tuvalu	s:#5b97b1|canton:#012169:.5:.5
+UA	Ucrania	Ukraine	h:#0057b7,#ffd700
+UG	Uganda	Uganda	h:#000000,#fcdc04,#d90000,#000000,#fcdc04,#d90000|disc:#ffffff:.5:.2
+UY	Uruguay	Uruguay	s:#ffffff|stripes:#0038a8:9|canton:#ffffff:.4:.56|disc:#fcd116:.2:.16
+UZ	Uzbekistán	Uzbekistan	hw:#0099b5*3,#ce1126*.3,#ffffff*3,#ce1126*.3,#1eb53a*3
+VU	Vanuatu	Vanuatu	h:#d21034,#009543|tri:#000000:.45
+VA	Vaticano	Vatican City	v:#ffe000,#ffffff
+VE	Venezuela	Venezuela	h:#ffcc00,#00247d,#cf142b|disc:#ffffff:.5:.08
+VN	Vietnam	Vietnam	s:#da251d|star:#ffff00:.5:1.4
+YE	Yemen	Yemen	h:#ce1126,#ffffff,#000000
+DJ	Yibuti	Djibouti	h:#6ab2e7,#12ad2b|tri:#ffffff:.45|star:#d7141a:.15:.6
+ZM	Zambia	Zambia	s:#198a00|vband:#de2010:.7:.1|vband:#000000:.8:.1|vband:#ef7d00:.9:.1
+ZW	Zimbabue	Zimbabwe	h:#006400,#ffd200,#d40000,#000000,#d40000,#ffd200,#006400|tri:#ffffff:.4
+PS	Palestina	Palestine	h:#000000,#ffffff,#007a3d|tri:#ce1126:.4
+TW	Taiwán	Taiwan	s:#fe0000|canton:#000095:.5:.5|disc:#ffffff:.25:.12
+XK	Kosovo	Kosovo	s:#244aa5|disc:#d0a650:.5:.18
+PR	Puerto Rico	Puerto Rico	s:#ffffff|stripes:#ed0000:5|tri:#0050f0:.42|star:#ffffff:.14:.9
+HK	Hong Kong	Hong Kong	s:#de2910|disc:#ffffff:.5:.22

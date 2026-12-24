@@ -1,0 +1,135 @@
+<!DOCTYPE html><html><body style="margin:0;background:#f0f"><pre id="o" style="display:none"></pre><canvas id="dbg"></canvas><script>
+// (PAL port v42) The main menu of the DB Super and DB GT styles, from the player's own pictures: m_bg.png (the coast and
+// the city), m_nimbus.png (Trunks and Goten on the Nimbus),
+// m_hud.png (title, ring, dragon balls, buttons), m_rows.png (the rows), m_car.png (Goku and Piccolo in the car).
+// The words and another console's buttons are taken out (the game writes its own), the rows' left ends (under their
+// icons) are made again from their right ends, the icons cut out; the modes without an icon in the pictures get one
+// drawn here in the same silver look. Out: mm_* (opened with ?debug, it shows them).
+const load = (f) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = f; });
+const cv = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const pix = (img, w, h) => { const c = cv(w || img.width, h || img.height), g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height); return g.getImageData(0, 0, c.width, c.height); };
+const crop = (d, x0, y0, x1, y1) => { const o = new ImageData(x1 - x0, y1 - y0); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const a = (y * d.width + x) * 4, b = ((y - y0) * o.width + x - x0) * 4; for (let k = 0; k < 4; k++) o.data[b + k] = d.data[a + k]; } return o; };
+const toCanvas = (d) => { const c = cv(d.width, d.height); c.getContext("2d").putImageData(d, 0, 0); return c; };
+function hfill(d, x0, x1, y0, y1) { const W = d.width, p = d.data; for (let y = y0; y < y1; y++) { const a = (y * W + x0 - 1) * 4, b = (y * W + x1) * 4; for (let x = x0; x < x1; x++) { const t = (x - x0 + 1) / (x1 - x0 + 1), o = (y * W + x) * 4; for (let k = 0; k < 4; k++) p[o + k] = p[a + k] * (1 - t) + p[b + k] * t; } } }
+function key(d, x0, y0, x1, y1, f) { // a piece of `d` whose alpha is f(r, g, b) (0..1) times its own
+  const o = crop(d, x0, y0, x1, y1);
+  for (let i = 0; i < o.data.length; i += 4) o.data[i + 3] *= Math.max(0, Math.min(1, f(o.data[i], o.data[i + 1], o.data[i + 2])));
+  return o;
+}
+const fit = (c, S) => { const o = cv(S, S), g = o.getContext("2d"), s = Math.min((S - 4) / c.width, (S - 4) / c.height); g.drawImage(c, S / 2 - c.width * s / 2, S / 2 - c.height * s / 2, c.width * s, c.height * s); return o; };
+
+// ---- the icons drawn here, in the pictures' silver look: a light fill shaded down, a dark rim, a soft blue glow
+function silver(draw) {
+  const S = 128, c = cv(S, S), g = c.getContext("2d");
+  const fill = g.createLinearGradient(0, 16, 0, 112); fill.addColorStop(0, "#f4f9ff"); fill.addColorStop(0.55, "#c9d9e8"); fill.addColorStop(1, "#8ea7bd");
+  g.lineJoin = "round"; g.lineCap = "round";
+  g.save(); g.shadowColor = "rgba(110,190,255,0.8)"; g.shadowBlur = 10; draw(g, "#16263a", 9, null); g.restore();
+  draw(g, "#16263a", 9, null); draw(g, null, 0, fill);
+  return c;
+}
+const ICONS = {
+  evolution: (g, line, w, fill) => { // a capsule with a Z
+    g.beginPath(); g.ellipse(64, 64, 46, 30, -0.5, 0, Math.PI * 2);
+    if (line) { g.lineWidth = w; g.strokeStyle = line; g.stroke(); } else { g.fillStyle = fill; g.fill(); g.beginPath(); g.moveTo(26, 86); g.lineTo(102, 42); g.lineWidth = 5; g.strokeStyle = "#16263a"; g.stroke(); g.font = "bold 38px Arial Black, Arial"; g.fillStyle = "#16263a"; g.textAlign = "center"; g.fillText("Z", 62, 78); }
+  },
+  training: (g, line, w, fill) => { // a dumbbell
+    const p = () => { g.beginPath(); g.rect(14, 40, 16, 48); g.rect(30, 30, 16, 68); g.rect(82, 30, 16, 68); g.rect(98, 40, 16, 48); g.rect(46, 56, 36, 16); };
+    p(); if (line) { g.lineWidth = w; g.strokeStyle = line; g.stroke(); } else { g.fillStyle = fill; g.fill(); }
+  },
+  data: (g, line, w, fill) => { // a screen on its stand
+    const p = () => { g.beginPath(); g.roundRect(14, 20, 100, 66, 8); g.rect(54, 86, 20, 12); g.roundRect(36, 98, 56, 10, 4); };
+    p(); if (line) { g.lineWidth = w; g.strokeStyle = line; g.stroke(); } else { g.fillStyle = fill; g.fill(); g.fillStyle = "#16263a"; g.fillRect(26, 32, 76, 42); g.fillStyle = "#7fc8ff"; for (let k = 0; k < 4; k++) g.fillRect(32, 38 + k * 9, 30 + (k * 17) % 34, 4); }
+  },
+  reference: (g, line, w, fill) => { // an open book
+    const p = () => { g.beginPath(); g.moveTo(64, 34); g.quadraticCurveTo(40, 22, 12, 28); g.lineTo(12, 98); g.quadraticCurveTo(40, 92, 64, 104); g.quadraticCurveTo(88, 92, 116, 98); g.lineTo(116, 28); g.quadraticCurveTo(88, 22, 64, 34); g.closePath(); };
+    p(); if (line) { g.lineWidth = w; g.strokeStyle = line; g.stroke(); } else { g.fillStyle = fill; g.fill(); g.strokeStyle = "#16263a"; g.lineWidth = 4; g.beginPath(); g.moveTo(64, 34); g.lineTo(64, 104); g.stroke(); for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(22, 46 + k * 16); g.lineTo(54, 50 + k * 16); g.moveTo(74, 50 + k * 16); g.lineTo(106, 46 + k * 16); g.lineWidth = 3; g.stroke(); } }
+  },
+  options: (g, line, w, fill) => { // a gear
+    const p = () => { g.beginPath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, r = k % 2 ? 40 : 52; g.lineTo(64 + Math.cos(a - 0.12) * r, 64 + Math.sin(a - 0.12) * r); g.lineTo(64 + Math.cos(a + 0.12) * r, 64 + Math.sin(a + 0.12) * r); } g.closePath(); };
+    p(); if (line) { g.lineWidth = w; g.strokeStyle = line; g.stroke(); } else { g.fillStyle = fill; g.fill(); g.beginPath(); g.arc(64, 64, 16, 0, Math.PI * 2); g.fillStyle = "#16263a"; g.fill(); }
+  },
+  net: (g, line, w, fill) => { // an antenna sending waves
+    const p = () => { g.beginPath(); g.moveTo(64, 50); g.lineTo(40, 112); g.lineTo(88, 112); g.closePath(); g.moveTo(76, 40); g.arc(64, 40, 12, 0, Math.PI * 2); };
+    p(); if (line) { g.lineWidth = w; g.strokeStyle = line; g.stroke(); for (const r of [26, 42]) { g.beginPath(); g.arc(64, 40, r, -2.4, -0.74); g.stroke(); g.beginPath(); g.arc(64, 40, r, 2.4 - Math.PI * 2 + Math.PI * 2, 0.74 + Math.PI, true); } } else { g.fillStyle = fill; g.fill(); g.lineWidth = 6; g.strokeStyle = fill; for (const r of [26, 42]) { g.beginPath(); g.arc(64, 40, r, -2.4, -0.74); g.stroke(); } }
+  },
+};
+
+(async () => {
+  const bg = await load("m_bg.png"), nim = await load("m_nimbus.png"), hud = await load("m_hud.png"), rows = await load("m_rows.png"), car = await load("m_car.png");
+  const out = {};
+  out.mm_bg = bg;
+  // Trunks and Goten on the Nimbus: the player's own picture of them (m_nimbus.png), cut to what is drawn in it
+  { const N = pix(nim); let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+    for (let y = 0; y < N.height; y++) for (let x = 0; x < N.width; x++) if (N.data[(y * N.width + x) * 4 + 3] > 30) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    out.mm_nimbus = toCanvas(crop(N, x0, y0, x1 + 1, y1 + 1)); }
+  // the HUD: title plate, the ring, the dragon balls' bar, the buttons' plate (its words and buttons taken out)
+  const H = pix(hud);
+  out.mm_title = toCanvas(crop(H, 0, 0, 470, 122));
+  const ring = crop(H, 0, 110, 300, 756);
+  out.mm_ring = toCanvas(ring);
+  out.mm_balls = toCanvas(crop(H, 925, 22, 1344, 112));
+  const foot = crop(H, 895, 706, 1344, 756);
+  hfill(foot, 30, 436, 14, 46);
+  out.mm_foot = toCanvas(foot);
+  // a row: the widest one's (Tenkaichi Budokai Online), each line built from its right end: the left end mirrored from
+  // the right one, the middle from a clean column
+  const R = pix(rows), py0 = 640, py1 = 714, row = new ImageData(470, py1 - py0);
+  for (let y = py0; y < py1; y++) {
+    let xr = -1;
+    for (let x = 700; x > 300; x--) if (R.data[(y * 1344 + x) * 4 + 3] > 128) { xr = x; break; }
+    if (xr < 0) continue;
+    for (let o = 0; o < 470; o++) {
+      const xo = o, dl = o, dr = 469 - o;
+      let sx = dr < 30 ? xr - dr : dl < 30 ? xr - dl : 560 - (xr > 0 ? 0 : 0);
+      sx = Math.max(0, Math.min(1343, sx));
+      const a = (y * 1344 + sx) * 4, b = ((y - py0) * 470 + xo) * 4;
+      for (let k = 0; k < 4; k++) row.data[b + k] = R.data[a + k];
+    }
+  }
+  out.mm_row = toCanvas(row);
+  // the chosen row: the badge's temple and the words taken out
+  const S = crop(R, 120, 300, 740, 470); // (its own coordinates from here: x - 120, y - 300)
+  { // the badge's inside: filled from its rim inwards
+    const cx = 256 - 120, cy = 379 - 300, r0 = 45, W = S.width;
+    for (let y = cy - r0; y <= cy + r0; y++) for (let x = cx - r0; x <= cx + r0; x++) {
+      const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+      if (d >= r0) continue;
+      const t = d / r0, o = (y * W + x) * 4, rim = [214, 150, 52], mid = [255, 226, 150];
+      for (let k = 0; k < 3; k++) S.data[o + k] = rim[k] * t * t + mid[k] * (1 - t * t);
+      S.data[o + 3] = 255;
+    }
+  }
+  const col = (x0, x1, y0, y1, sx) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (let k = 0; k < 4; k++) S.data[(y * S.width + x) * 4 + k] = S.data[(y * S.width + sx) * 4 + k]; };
+  col(304 - 120, 676 - 120, 326 - 300, 400 - 300, 682 - 120); // (one clean column across: the plate's light runs along it)
+  col(304 - 120, 684 - 120, 400 - 300, 450 - 300, 688 - 120);
+  out.mm_row_sel = toCanvas(S);
+  // the icons, in the game's order of items: 0 Dragon History, 1 Ultimate Battle, 2 Dragon World Tour, 3 Duel, 4 Dragon
+  // Net Battle, 5 Evolution Z, 6 Ultimate Training, 7 Data Center, 8 Character Reference, 9 Options, 10 Shenron,
+  // 11 Tenkaichi Budokai Online
+  const plate = (r, g, b) => { const d = Math.abs(r - 34) + Math.abs(g - 58) + Math.abs(b - 84); return (d - 45) / 60; };
+  const cut = (x0, y0, x1, y1, f) => toCanvas(key(R, x0, y0, x1, y1, f || plate));
+  const gold = (r, g, b) => { const s = Math.max(r, g, b) - Math.min(r, g, b); return Math.max((95 - s) / 50, (110 - r) / 60); };
+  const tint = (c, rgb) => { const o = cv(c.width, c.height), g = o.getContext("2d"); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, o.width, o.height);
+    for (let i = 0; i < d.data.length; i += 4) { const l = (0.3 * d.data[i] + 0.55 * d.data[i + 1] + 0.15 * d.data[i + 2]) / 255; for (let k = 0; k < 3; k++) d.data[i + k] = Math.min(255, rgb[k] * (0.35 + 0.85 * l)); }
+    g.putImageData(d, 0, 0); return o; };
+  const dwt = cut(180, 553, 250, 616);
+  const list = [tint(dwt, [255, 214, 120]), cut(205, 240, 268, 309), dwt, cut(214, 464, 280, 535), silver(ICONS.net),
+                silver(ICONS.evolution), silver(ICONS.training), silver(ICONS.data), silver(ICONS.reference), silver(ICONS.options),
+                cut(160, 152, 232, 221), cut(130, 643, 196, 703)];
+  const ic = cv(128 * 12, 128), icg = ic.getContext("2d");
+  list.forEach((c, k) => icg.drawImage(fit(c, 128), 128 * k, 0));
+  out.mm_icons = ic;
+  const cc = cv(500, 496); cc.getContext("2d").drawImage(car, 0, 0, 500, 496);
+  out.mm_car = cc;
+  if (location.search.includes("debug")) {
+    const d = document.getElementById("dbg"); d.width = 1344; d.height = 1200; const g = d.getContext("2d");
+    g.fillStyle = "#123"; g.fillRect(0, 0, 1344, 1200);
+    g.drawImage(out.mm_nimbus, 0, 0); g.drawImage(out.mm_title, 240, 0); g.drawImage(out.mm_balls, 720, 0); g.drawImage(out.mm_foot, 720, 120);
+    g.drawImage(out.mm_row, 240, 140); g.drawImage(out.mm_row_sel, 240, 220); g.drawImage(ic, 0, 400, 1344, 112); g.drawImage(out.mm_ring, 0, 520, 150, 323); g.drawImage(out.mm_car, 900, 520, 250, 248);
+    return;
+  }
+  const res = {};
+  for (const k in out) { const c = out[k].toDataURL ? out[k] : (() => { const t = cv(out[k].width, out[k].height); t.getContext("2d").drawImage(out[k], 0, 0); return t; })(); res[k] = c.toDataURL("image/png"); }
+  document.getElementById("o").textContent = JSON.stringify(res);
+})();
+</script></body></html>

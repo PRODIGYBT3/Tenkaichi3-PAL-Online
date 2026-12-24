@@ -1,0 +1,1770 @@
+# The online menu and the F1 window in Brazilian Portuguese (setting net_menu_lang 2). First the lines whose key is the English one, after
+# "
+Your music	Sua música
+Will play: %s	Vai tocar: %s
+The game's music	Música do jogo
+One of mine at random	Aleatória entre as minhas
+Choose a folder...	Escolher pasta...
+Music for this fight	Música para esta luta
+%d songs	%d músicas
+No songs. Choose the folder where you keep	Nenhuma música. Escolha a pasta onde você guarda
+your MP3, FLAC or WAV files.	seus MP3, FLAC ou WAV.
+Open	Abrir
+Choose	Escolher
+Back	Voltar
+Each sounds as you pass it	Toca ao passar por ela
+Format	Formato
+NORMAL	NORMAL
+THE FORMAT CANNOT CHANGE DURING A TOURNAMENT	O FORMATO NÃO PODE MUDAR DURANTE UM TORNEIO
+THE SERIES CANNOT CHANGE DURING A TOURNAMENT	A SÉRIE NÃO PODE MUDAR DURANTE UM TORNEIO
+GRAND FINAL · FT%d · best of %d	GRANDE FINAL · FT%d · melhor de %d
+We have a champion! Back to the tournament...	Temos um campeão! Voltando ao torneio...
+FT%d · BEST OF %d	FT%d · MELHOR DE %d
+GRAND FINAL	GRANDE FINAL
+SEMIFINAL	SEMIFINAL
+ROUND OF 16	OITAVAS DE FINAL
+ROUND OF 32	RODADA DE 32
+SERIES FT%d	SÉRIE FT%d
+ONLINE FIGHT	LUTA ONLINE
+FIGHT %d · BEST OF %d	LUTA %d · MELHOR DE %d
+FIGHT %d · %s	LUTA %d · %s
+STAGE	CENÁRIO
+Won the final %d – %d against %s	Ganhou a final por %d – %d contra %s
+Won the final against %s	Ganhou a final contra %s
+QUARTERFINALS	QUARTAS DE FINAL
+SEMIFINALS	SEMIFINAIS
+2nd	2.º
+%s · %s · %d ENTRANTS	%s · %s · %d PARTICIPANTES
+On to the next round. Back to the tournament...	Passa de fase. Voltando ao torneio...
+FCR (FORMAT WITH RULES)	FCR (FORMATO COM REGRAS)
+FCR mode: a format with rules	Modo FCR: Formato Com Regras
+FCR: no Speed Booster. Whoever slips a life burst with an image skill has no Blast 2 or Ultimate for 2 seconds.	FCR: sem Speed Booster. Quem escapar da perda de vida com uma habilidade de imagem fica 2 segundos sem poderes.
+## es" those whose key is the Spanish one. key<TAB>portugues. Then: python port/tbo/src/gen_online_pt.py
+Quick Match	Busca rápida
+Lobby	Sala
+Join	Entrar
+Tournament	Torneio
+Fight whoever is searching right now! No time limit, and you can train while you wait.	Lute contra quem estiver procurando agora mesmo! Sem limite de tempo, e você pode treinar enquanto espera.
+A lobby for your friends: up to eight, your rules, rematches and spectators!	Uma sala para seus amigos: até oito, suas regras, revanches e espectadores!
+A tournament of up to 32: share its code, and Start Tournament draws the bracket! One on one or three against three.	Um torneio de até 32: compartilhe o código e «Começar torneio» sorteia a chave! Um contra um ou três contra três.
+Open Tournament	Abrir torneio
+A NEW TOURNAMENT	UM TORNEIO NOVO
+Round of 16	Oitavas de final
+Round of 32	Dezesseis-avos de final
+A match is on: six can watch it, the rest wait here. The bracket moves on when it ends.	Há uma luta em andamento: seis podem assistir e os outros esperam aqui. A chave avança quando ela termina.
+Got a lobby's code? Type it in to join, to play or to watch! By Address joins by the owner's address.	Tem o código de uma sala? Digite para jogar ou assistir. Você também pode entrar pelo IP.
+AUTO	AUTOMÁTICA
+NORTH AMERICA	AMÉRICA DO NORTE
+SOUTH AMERICA	AMÉRICA DO SUL
+EUROPE	EUROPA
+MIDDLE EAST	ORIENTE MÉDIO
+AFRICA	ÁFRICA
+ASIA	ÁSIA
+OCEANIA	OCEANIA
+ANYWHERE	QUALQUER UMA
+60 SECONDS	60 SEGUNDOS
+90 SECONDS	90 SEGUNDOS
+180 SECONDS	180 SEGUNDOS
+240 SECONDS	240 SEGUNDOS
+NO LIMIT	SEM LIMITE
+AUTOMATIC	AUTOMÁTICO
+%d FRAME	%d QUADRO
+%d FRAMES	%d QUADROS
+CHECKING YOUR GAME DATA AGAINST THE DISC... TRY AGAIN IN A MOMENT	CONFERINDO OS DADOS DO SEU JOGO COM OS DO DISCO... TENTE DE NOVO EM UM MOMENTO
+Back	Voltar
+THE NETWORK COULD NOT BE OPENED ON THIS PC	NÃO FOI POSSÍVEL ABRIR A REDE NESTE PC
+THE PORT AFTER THE COLON IS A NUMBER FROM 1 TO 65535	A PORTA DEPOIS DOS DOIS PONTOS É UM NÚMERO DE 1 A 65535
+TYPE THE OWNER'S ADDRESS FIRST, AS 192.168.1.20 OR 192.168.1.20:7000	DIGITE PRIMEIRO O ENDEREÇO DO DONO, COMO 192.168.1.20 OU 192.168.1.20:7000
+THE CONNECTION WAS REFUSED	A CONEXÃO FOI RECUSADA
+THE TWO GAMES COULD NOT REACH EACH OTHER, EVEN THROUGH THE RELAY	OS DOIS JOGOS NÃO CONSEGUIRAM SE CONECTAR, NEM MESMO PELO RETRANSMISSOR
+THE OTHER GAME IS ANOTHER VERSION: BOTH NEED THE SAME RELEASE	O OUTRO JOGO É DE OUTRA VERSÃO: OS DOIS PRECISAM DA MESMA
+THE SEARCH COULD NOT BE STARTED	NÃO FOI POSSÍVEL INICIAR A BUSCA
+Train While Waiting	Treinar esperando
+Cancel	Cancelar
+Change	Mudar
+Start Training	Começar a treinar
+Next	Próximo
+Search	Buscar
+Update available. Online servers are unreachable until you update.	Há uma atualização. Os servidores online não ficam disponíveis até você atualizar.
+Enter	Entrar
+NOT OPEN YET: IT NEEDS MORE FROM THE MATCHMAKING SERVICE	AINDA NÃO DISPONÍVEL: PRECISA DE MAIS DO SERVIDOR DE PARTIDAS
+Open Lobby	Abrir sala
+Host by Address	Abrir por endereço
+DELETE	APAGAR
+PASTE	COLAR
+JOIN	ENTRAR
+BY ADDRESS	POR ENDEREÇO
+SPACE	ESPAÇO
+DONE	PRONTO
+A LOBBY'S CODE HAS SIX LETTERS AND NUMBERS	O CÓDIGO DE UMA SALA TEM SEIS LETRAS E NÚMEROS
+Delete	Apagar
+Type Name	Digitar nome
+A NAME HAS 3 CHARACTERS AT LEAST	O NOME PRECISA DE PELO MENOS 3 CARACTERES
+THAT NAME IS NOT ALLOWED: CHOOSE ANOTHER	ESSE NOME NÃO É PERMITIDO: ESCOLHA OUTRO
+SAVED: YOUR RIVALS WILL SEE THIS NAME	SALVO: SEUS RIVAIS VERÃO ESTE NOME
+SOON	EM BREVE
+PORT %d	PORTA %d
+WITH A CODE	COM UM CÓDIGO
+A NEW LOBBY	UMA SALA NOVA
+THE OWNER'S ADDRESS:PORT	ENDEREÇO:PORTA DO DONO
+NO :PORT TYPED: PORT 7000	SEM :PORTA DIGITADA: PORTA 7000
+QUICK MATCH	BUSCA RÁPIDA
+TEAMS	EQUIPES
+ONE ON ONE	UM CONTRA UM
+YOUR RIVAL IS FROM	SEU RIVAL É DE
+NO ONE THERE:	NÃO HÁ NINGUÉM LÁ:
+SEARCHING EVERYWHERE	BUSCANDO EM TODOS OS LUGARES
+PLAYERS IN	JOGADORES DE
+FIRST, EVERYONE AFTER %d S	PRIMEIRO, TODOS APÓS %d S
+NO ONE NEARBY:	NINGUÉM POR PERTO:
+LOOKING FOR A RIVAL	PROCURANDO UM RIVAL
+NEAR YOU FIRST	PERTO DE VOCÊ PRIMEIRO
+THE SERVICE PAIRS YOU	O SERVIDOR JUNTA VOCÊ
+WITH THE NEXT RIVAL	COM O PRÓXIMO RIVAL
+%d IN THIS QUEUE	%d NESTA FILA
+JOINING LOBBY	ENTRANDO NA SALA
+LOOKING FOR	PROCURANDO
+THE LOBBY...	A SALA...
+YOUR RIVAL IS HERE!	SEU RIVAL CHEGOU!
+SEARCHING...  %d:%02d	BUSCANDO...  %d:%02d
+No Quick Match	Sem busca rápida
+Quick match needs the original disc's data.	A busca rápida precisa dos dados do disco original.
+In a lobby with friends, both need the same data.	Em uma sala com amigos, os dois precisam dos mesmos dados.
+Changed: 	Alterado: 
+Your game data is not the disc's.	Os dados do seu jogo não são os do disco.
+Your game data could not be checked.	Não foi possível conferir os dados do seu jogo.
+Take out what you added in gamedata/mods.	Remova o que você adicionou em gamedata/mods.
+(Fighter mods switch off by themselves online.)	(Os mods de lutadores se desativam sozinhos online.)
+BACK	VOLTAR
+TYPE YOUR NAME	DIGITE SEU NOME
+SPARRING AT THE TOURNAMENT	TREINO NO TORNEIO
+You	Você
+Partner	Parceiro
+QUICK MATCH SEARCH	BUSCA RÁPIDA
+JOINING A LOBBY	ENTRANDO EM UMA SALA
+SEARCHING  %d:%02d	BUSCANDO  %d:%02d
+THE MATCH STARTS THE MOMENT	A LUTA COMEÇA ASSIM QUE
+YOUR RIVAL ARRIVES	SEU RIVAL CHEGAR
+PICK YOUR BATTLE	ESCOLHA SUA LUTA
+Battle	Luta
+TEAMS (UP TO 5)	EQUIPES (ATÉ 5)
+Region	Região
+WAITING RIGHT NOW	ESPERANDO AGORA
+Teams	Equipes
+One on One	Um contra um
+%d WAITING	%d ESPERANDO
+PLAYERS THERE FIRST, EVERYONE AFTER %d S	PRIMEIRO OS DE LÁ, TODOS APÓS %d S
+RIVALS NEAR YOU FIRST, THEN ANYWHERE	PRIMEIRO RIVAIS PRÓXIMOS, DEPOIS DE QUALQUER LUGAR
+THE NEXT RIVAL, WHEREVER: THE FASTEST	O PRÓXIMO RIVAL, DE ONDE FOR: O MAIS RÁPIDO
+Name	Nome
+PLAYER CARD	CARTÃO DE JOGADOR
+SINGLE BATTLE	LUTA INDIVIDUAL
+TEAM BATTLE	LUTA EM EQUIPE
+DP BATTLE: 10 DP	LUTA DP: 10 DP
+DP BATTLE: 15 DP	LUTA DP: 15 DP
+DP BATTLE: 20 DP	LUTA DP: 20 DP
+Mode	Modo
+Time Limit	Limite de tempo
+Game Speed	Velocidade
+Rollback	Rollback
+Input Delay	Atraso de entrada
+Entrants	Participantes
+The owner went back to the lobby.	O dono voltou para a sala.
+The two players could not connect to each other.	Os dois jogadores não conseguiram se conectar.
+The lobby was closed by its owner.	O dono fechou a sala.
+The lobby's owner removed you from the lobby.	O dono da sala removeu você da sala.
+The connection to the lobby's owner was lost: the lobby is closed.	A conexão com o dono foi perdida: a sala está fechada.
+This lobby is full (8 places).	Esta sala está cheia (8 lugares).
+The lobby owner's game is a different version: joining needs the same release.	O jogo do dono é de outra versão: para entrar é preciso ter a mesma.
+The game at that address is a different version: joining needs the same release.	O jogo desse endereço é de outra versão: para entrar é preciso ter a mesma.
+Someone with another version of the game tried to join.	Alguém com outra versão do jogo tentou entrar.
+The lobby owner's game data are not the same as yours (a modified disc image or mods on one side): you cannot join.	Os dados do jogo do dono não são iguais aos seus (uma imagem modificada ou mods em um dos lados): você não pode entrar.
+That address is not known.	Esse endereço não é conhecido.
+No socket could be opened.	Não foi possível abrir a conexão de rede.
+Lobbies need the game's state list (the .mem file beside the program): copy all the files of the release.	As salas precisam da lista de estado do jogo (o arquivo .mem ao lado do programa): copie todos os arquivos da versão.
+The tournament was called off.	O torneio foi cancelado.
+The match will be played again.	A luta será jogada de novo.
+No winner: the match will be played again.	Sem vencedor: a luta será jogada de novo.
+The players' results differ: the match will be played again.	Os resultados dos jogadores não coincidem: a luta será jogada de novo.
+Only one player's result came: the match will be played again.	Só chegou o resultado de um jogador: a luta será jogada de novo.
+The two games disagree on this match: the owner chooses the winner.	Os dois jogos discordam nesta luta: o dono escolhe o vencedor.
+The host's game data are not the same as yours (a modified disc image or mods on one side): you cannot watch this match.	Os dados do jogo do anfitrião não são iguais aos seus (uma imagem modificada ou mods em um dos lados): você não pode assistir a esta luta.
+This match already has as many spectators as it can take (6).	Esta luta já tem todos os espectadores que aceita (6).
+The host does not let anyone watch its matches.	O anfitrião não deixa ninguém assistir às suas lutas.
+This match cannot be watched (it was not started from the online menus).	Não é possível assistir a esta luta (ela não começou pelos menus online).
+That is the address of the player who joined, not of the host: spectators connect to the host.	Esse é o endereço do jogador que entrou, não o do anfitrião: os espectadores se conectam ao anfitrião.
+This match is a lobby's: join the lobby (its code, or its owner's address) to watch it.	Esta luta é de uma sala: entre na sala (com o código ou o endereço do dono) para assistir.
+The host's game is a different version: watching needs the same release as the host's.	O jogo do anfitrião é de outra versão: para assistir é preciso ter a mesma.
+No answer from the host. Check the address and port. Watching a match needs a release newer than 0.1.38.7 on the host as well (an older host does not answer spectators).	O anfitrião não responde. Confira o endereço e a porta. Para assistir, o anfitrião também precisa de uma versão posterior à 0.1.38.7 (uma mais antiga não responde aos espectadores).
+Your game data and the other player's are not the same (a modified disc image or mods on one side): an online match needs the same on both.	Os dados do seu jogo e os do outro jogador não são iguais (uma imagem modificada ou mods em um dos lados): uma luta online precisa dos mesmos nos dois.
+Too many have asked to watch that room in the last two minutes; try again soon.	Muitas pessoas pediram para assistir a essa sala nos últimos dois minutos; tente de novo em breve.
+No room with that code, or the matchmaking service does not take spectators yet. (Codes last ten minutes; a host on 0.1.38.7 or older gives its room up when the match begins.)	Não há sala com esse código, ou o servidor ainda não aceita espectadores. (Os códigos duram dez minutos; um anfitrião com a 0.1.38.7 ou anterior deixa a sala quando a luta começa.)
+The matchmaking service could not be reached (is the network up?).	Não foi possível contatar o servidor de partidas (a rede está funcionando?).
+Too many wrong codes from this address; try again in an hour.	Muitos códigos errados deste endereço; tente de novo em uma hora.
+%s joined the lobby	%s entrou na sala
+%s left the lobby	%s saiu da sala
+%s was removed from the lobby	%s foi removido da sala
+%s lost the connection to the lobby	%s perdeu a conexão com a sala
+%s won the match	%s venceu a luta
+%s won by walkover	%s venceu por W.O.
+%s is the champion!	%s é o campeão!
+%s lost the connection: the place is held for 90 s	%s perdeu a conexão: o lugar fica guardado por 90 s
+%s is back in the tournament	%s voltou ao torneio
+%s did not come back in time	%s não voltou a tempo
+%s won the match (the owner's choice)	%s venceu a luta (escolha do dono)
+Tournament: %d entrants	Torneio: %d participantes
+Match %d: %s vs %s	Luta %d: %s contra %s
+TOURNAMENT	TORNEIO
+TOURNAMENT 1 VS 1	TORNEIO 1 VS 1
+TOURNAMENT 3 VS 3	TORNEIO 3 VS 3
+3 vs 3 tournament: each player picks three fighters and plays with all three. Set the Entrants, then Start Tournament!	Torneio 3 vs 3: cada jogador escolhe três personagens e luta com os três. Defina os «Participantes» e depois «Começar torneio».
+VERSUS	VERSUS
+%d PLAYERS	%d JOGADORES
+%d%% (STANDARD)	%d%% (NORMAL)
+OFF	DESATIVADO
+UP TO %d FRAMES	ATÉ %d QUADROS
+Match On	Luta em andamento
+Start Next Match	Próxima luta
+New Tournament	Novo torneio
+Start Tournament	Começar torneio
+Start Match	Começar luta
+Bracket	Chave
+Not Ready	Não pronto
+Ready	Pronto
+Chat	Chat
+Close Lobby	Fechar sala
+Leave Lobby	Sair da sala
+A MATCH IS ON ALREADY	JÁ HÁ UMA LUTA EM ANDAMENTO
+TWO PLAYERS ARE NEEDED: ONE IN 1P, ONE IN 2P	SÃO NECESSÁRIOS DOIS JOGADORES: UM EM 1P E OUTRO EM 2P
+CHOOSE THE WINNER OF THE DISPUTED MATCH ON THE BRACKET	ESCOLHA NA CHAVE O VENCEDOR DA LUTA EM DISPUTA
+WAITING FOR A PLAYER WHO LOST THE CONNECTION	ESPERANDO UM JOGADOR QUE PERDEU A CONEXÃO
+NO MATCH LEFT TO PLAY	NÃO HÁ MAIS LUTAS PARA JOGAR
+PUT AT LEAST TWO PLAYERS IN THE PLAYER PLACES	COLOQUE PELO MENOS DOIS JOGADORES NOS LUGARES DE JOGADOR
+Send	Enviar
+Yes	Sim
+No	Não
+Move	Mover
+Remove from the Lobby	Remover da sala
+OK	OK
+Move Here	Mover para cá
+Copy Code	Copiar código
+Copy Address	Copiar endereço
+THE ENTRANTS CANNOT CHANGE DURING A TOURNAMENT	OS PARTICIPANTES NÃO PODEM MUDAR DURANTE UM TORNEIO
+THE RULES CANNOT CHANGE DURING A MATCH	AS REGRAS NÃO PODEM MUDAR DURANTE UMA LUTA
+NOT DURING A MATCH: THE PLACES CHANGE BETWEEN MATCHES	NÃO DURANTE UMA LUTA: OS LUGARES MUDAM ENTRE AS LUTAS
+THE LOBBY'S OWNER CHOOSES WHO PLAYS	O DONO DA SALA ESCOLHE QUEM JOGA
+COPIED: PASTE THE CODE TO THE OTHERS	COPIADO: COLE O CÓDIGO PARA OS OUTROS
+COPIED: PASTE THE ADDRESS TO THE OTHERS	COPIADO: COLE O ENDEREÇO PARA OS OUTROS
+PLAYERS  %d / %d	JOGADORES  %d / %d
+PLAYERS	JOGADORES
+SPECTATORS  %d / %d	ESPECTADORES  %d / %d
+%dP	%dP
+OWNER	DONO
+YOU	VOCÊ
+READY	PRONTO
+EMPTY	VAZIO
+LOBBY CODE	CÓDIGO DA SALA
+GIVE IT TO THE OTHERS	PASSE PARA OS OUTROS
+THE OTHERS JOIN WITH IT	OS OUTROS ENTRAM COM ELE
+PORT	PORTA
+ON YOUR NETWORK	NA SUA REDE
+LOBBY	SALA
+JOINED BY ADDRESS	ENTROU POR ENDEREÇO
+A MATCH IS ON	LUTA EM ANDAMENTO
+TOURNAMENT ON	TORNEIO EM ANDAMENTO
+TOURNAMENT OVER	TORNEIO ENCERRADO
+RULES	REGRAS
+RULES (THE OWNER'S)	REGRAS (DO DONO)
+Opening the Lobby	Abrindo a sala
+Joining the Lobby	Entrando na sala
+Looking for the lobby's owner...	Procurando o dono da sala...
+Opening the port...	Abrindo a porta...
+Asking the matchmaking service for a code...	Pedindo um código ao servidor de partidas...
+No Longer in the Lobby	Você não está mais na sala
+The lobby is closed.	A sala está fechada.
+Call Off the Tournament?	Cancelar o torneio?
+Its bracket is lost; the lobby is Versus again.	A chave é perdida; a sala volta para Versus.
+Close the Lobby?	Fechar a sala?
+Leave the Lobby?	Sair da sala?
+Everyone in it goes back to the menus.	Todos que estão nela voltam aos menus.
+You go back to the online menu.	Você volta ao menu online.
+SAY SOMETHING TO THE LOBBY	DIGA ALGO PARA A SALA
+Opening the lobby	Abrindo a sala
+Joining the lobby	Entrando na sala
+Close the lobby? 	Fechar a sala? 
+Leave the lobby? 	Sair da sala? 
+Call off the tournament? 	Cancelar o torneio? 
+Player %d	Jogador %d
+Spectator %d	Espectador %d
+Move to 	Mover para 
+, owner	, dono
+, ready	, pronto
+Final	Final
+Semifinal	Semifinal
+Quarterfinal	Quartas de final
+Back to the Lobby	Voltar para a sala
+%d ENTRANTS	%d PARTICIPANTES
+BYE	PASSA
+DISCONNECTED %d:%02d	DESCONECTADO %d:%02d
+LEFT	SAIU
+CHAMPION	CAMPEÃO
+FINAL	FINAL
+THE TWO GAMES DISAGREE ON THIS MATCH: CHOOSE THE WINNER	OS DOIS JOGOS DISCORDAM NESTA LUTA: ESCOLHA O VENCEDOR
+THE OWNER IS CHOOSING THE WINNER	O DONO ESTÁ ESCOLHENDO O VENCEDOR
+%s is the champion! Congratulations!	%s é o campeão! Parabéns!
+The tournament is over.	O torneio terminou.
+New Tournament draws another of the player places.	«Novo torneio» sorteia outra chave com os lugares de jogador.
+Waiting for the next match...	Esperando a próxima luta...
+%s vs %s	%s contra %s
+The two games disagree on this match: choose the winner.	Os dois jogos discordam nesta luta: escolha o vencedor.
+The owner is choosing the winner.	O dono está escolhendo o vencedor.
+Now: %s vs %s	Agora: %s contra %s
+Next: %s vs %s	Próxima: %s contra %s
+Waiting for %s to come back.	Esperando %s voltar.
+Start it when both are here!	Comece quando os dois estiverem aqui!
+The owner starts it.	O dono começa a luta.
+Choose the winner: 	Escolha o vencedor: 
+No code: the others type your address and this port on Join by Address. Left / right, L1 / R1 change it.	Sem código: os outros digitam seu endereço e esta porta em «Por endereço». Esquerda / direita e L1 / R1 mudam a porta.
+Your lobby gets a code: give it to your friends, they type it on Join. Set the rules on its page!	Sua sala recebe um código: passe para seus amigos, eles digitam em «Entrar». As regras ficam na página da sala!
+Enter the lobby's code, or Paste the one they sent you! Then Join: to play, or to watch from the stands.	Digite o código da sala ou cole o que enviaram para você. Depois «Entrar»: para jogar ou para assistir da arquibancada.
+Type the lobby owner's address, and :port if it is not 7000. Then Join!	Digite o endereço do dono da sala e :porta se não for 7000. Depois «Entrar»!
+Here we go! The match is starting!	Lá vamos nós! A luta vai começar!
+Looking for a worthy challenger... Warm up in Training meanwhile!	Procurando um rival à altura... Aqueça no treino enquanto isso!
+Sorry! Quick match is for the game straight off the disc. Modded? Play your friends in a lobby!	Desculpe! A busca rápida é para o jogo como vem no disco. Tem mods? Jogue com seus amigos em uma sala!
+Warm up at the tournament while we search! Pick yourself and a sparring partner.	Aqueça no torneio enquanto buscamos! Escolha seu lutador e um parceiro de treino.
+Auto: rivals near you first. A region: players there first, everyone after 40 s. Anywhere: the fastest.	Automática: primeiro rivais próximos. Uma região: primeiro os de lá, todos após 40 s. Qualquer uma: o mais rápido.
+Pick a battle and we'll find you a rival! No time limit, and the game runs a little faster.	Escolha uma luta e achamos um rival! Sem limite de tempo, e o jogo roda um pouco mais rápido.
+Pick your letters, then Done! Square deletes, Start finishes.	Escolha suas letras e depois «Pronto»! Quadrado apaga, Start termina.
+Knocking at the lobby's door...	Batendo na porta da sala...
+Opening your lobby! The others join it with your address.	Abrindo sua sala! Os outros entram com seu endereço.
+Opening your lobby! The others join it with its code.	Abrindo sua sala! Os outros entram com o código.
+You are out of that lobby. OK takes you back to the online menu.	Você não está mais nessa sala. «OK» leva de volta ao menu online.
+Type a line for everyone in the lobby, then Done! Start sends it too.	Digite uma mensagem para todos na sala e depois «Pronto». Start também envia.
+Welcome to the lobby! Its owner picks who plays and starts the match. Chat while you wait!	Bem-vindo à sala! O dono escolhe quem joga e começa a luta. Converse enquanto espera!
+Tournament: Entrants sets the player places. Move people into them (you too, to play), then Start Tournament!	Torneio: «Participantes» define os lugares de jogador. Mova as pessoas para eles (você também, para jogar) e depois «Começar torneio».
+Your lobby is open! Give the others its code: they type it on Join. Then put two of you in 1P and 2P.	Sua sala está aberta! Passe o código para os outros: eles digitam em «Entrar». Depois coloque dois em 1P e 2P.
+Your lobby is open! The others join with your address and port (Join by Address). Then 1P and 2P.	Sua sala está aberta! Os outros entram com seu endereço e porta («Por endereço»). Depois 1P e 2P.
+Tenkaichi Budokai Online	Batalha Online
+New Lobby	Nova sala
+Searching	Buscando
+Join by Address	Por endereço
+, soon	, em breve
+Your rival is here! The match begins.	Seu rival chegou! A luta começa.
+ Your rival is from 	 Seu rival é de 
+Quick match, teams: searching	Busca rápida, equipes: buscando
+Quick match, one on one: searching	Busca rápida, um contra um: buscando
+Joining lobby 	Entrando na sala 
+Battle: teams	Luta: equipes
+Battle: one on one	Luta: um contra um
+Region: 	Região: 
+You: 	Você: 
+Partner: 	Parceiro: 
+Start training	Começar a treinar
+No quick match. Quick match needs the original disc's data; with friends, both need the same data.	Sem busca rápida. A busca rápida precisa dos dados do disco original; com amigos, os dois precisam dos mesmos dados.
+Name: 	Nome: 
+Code: 	Código: 
+Address: 	Endereço: 
+Chat: 	Chat: 
+Searching for a rival...  %d:%02d	Procurando um rival...  %d:%02d
+Quick Match: 	Busca rápida: 
+PLAYER 1	JOGADOR 1
+PLAYER 2	JOGADOR 2
+SPLIT SCREEN	TELA DIVIDIDA
+Spectating %s vs %s	Assistindo %s contra %s
+CATCHING UP WITH THE MATCH... %d%%	ALCANÇANDO A LUTA... %d%%
+NO LONGER THE PLAYERS' FIGHT (SINCE FRAME %d)	JÁ NÃO É A LUTA DOS JOGADORES (DESDE O QUADRO %d)
+VIEW: 	VISTA: 
+   R1: CHANGE   START: MENU	   R1: MUDAR   START: MENU
+Player 2	Jogador 2
+Split Screen	Tela dividida
+Player 1	Jogador 1
+Stop Watching	Parar de assistir
+Close the Lobby	Fechar a sala
+Leave the Lobby	Sair da sala
+Your screen only: the fight goes on	Só a sua tela: a luta continua
+Continue	Continuar
+View: 	Vista: 
+Give the Lobby	Passar a sala
+%s is now in charge of the lobby	%s agora manda na sala
+Series	Série
+NO SERIES	SEM SÉRIE
+FT%d (BEST OF %d)	FT%d (MELHOR DE %d)
+A TOURNAMENT HAS NO SERIES	UM TORNEIO NÃO TEM SÉRIE
+Find players, see who is online and chat with your friends!	Procure jogadores, veja quem está online e converse com seus amigos!
+Your player card: name, icon, country, colour, title and account.	Seu cartão de jogador: nome, ícone, país, cor, título e conta.
+The menu's language, the buttons shown, the look, the effects and your view in online fights.	O idioma do menu, os botões, o estilo, os efeitos e sua vista nas lutas online.
+Language	Idioma
+Buttons	Botões
+Menu Look	Estilo do menu
+Effects	Efeitos
+Online View	Vista online
+The language of the online menu.	O idioma do menu online.
+The buttons these screens show: your controller's, or the keyboard's keys.	Os botões que estas telas mostram: os do seu controle ou as teclas.
+How the online menu looks: the classic one, DBZ or DB GT.	O visual do menu online: clássico, DBZ ou DB GT.
+The menu's animations: high, low or off.	As animações do menu: alto, baixo ou desativado.
+What you see in online fights: your own side on the whole screen, or both. Your rival's screen does not change.	O que você vê nas lutas online: seu lado na tela inteira ou os dois. A tela do rival não muda.
+TEAM VS TEAM	EQUIPE VS EQUIPE
+3 VS 3, ONE EACH	3 VS 3, UM CADA
+Z TEAM	EQUIPE Z
+SUPER TEAM	EQUIPE SUPER
+Z Team, %d	Equipe Z, %d
+Super Team, %d	Equipe Super, %d
+EACH TEAM NEEDS A PLAYER AT LEAST	CADA EQUIPE PRECISA DE PELO MENOS UM JOGADOR
+TEAM VS TEAM IS ALWAYS THREE AGAINST THREE	EQUIPE VS EQUIPE É SEMPRE TRÊS CONTRA TRÊS
+Team vs Team: three players a side, each with a fighter. Choose a name and Move to change their team. Then Start Match!	Equipe vs Equipe: três por lado, cada um com seu lutador. Escolha um nome e «Mover» para trocar de equipe.
+No icon	Sem ícone
+Arrows	Setas
+KEYBOARD	TECLADO
+CONTROLLER	CONTROLE
+BEYOND THE OTHER WORLD	ALÉM DO OUTRO MUNDO
+B E Y O N D   T H E   O T H E R   W O R L D	A L É M   D O   O U T R O   M U N D O
+Queue: no data	Fila: sem dados
+Matchmaking service: connected	Servidor de partidas: conectado
+Matchmaking service: no answer	Servidor de partidas: sem resposta
+LOCAL RANK · THIS PC	RANKING LOCAL · ESTE PC
+top rank	nível máximo
+WINS	VITÓRIAS
+LOSSES	DERROTAS
+WON	VENCIDAS
+STREAK	SEQUÊNCIA
+W	V
+L	D
+last 5	últimas 5
+Favourite: 	Favorito: 
+none yet	nenhum ainda
+%d wins (%d/%d)	%d vitórias (%d/%d)
+a streak of %d (best %d)	uma sequência de %d (melhor %d)
+100 battles (%d/100)	100 lutas (%d/100)
+%d waiting	%d na fila
+%d more wins to 	faltam %d vitórias para 
+Lobby with friends	Sala com amigos
+Join with a code	Entrar com código
+Tag Team battle	Luta Tag Team
+Up to 8 players, your rules	Até 8 jogadores, suas regras
+A lobby code or an IP address	Código da sala ou endereço IP
+Teams of up to 5 fighters	Equipes de até 5 lutadores
+Card, icon, country and colour	Cartão, ícone, país e cor
+Find players, add them and chat	Procure jogadores, adicione e converse
+Language, buttons and look	Idioma, botões e estilo
+I'll find someone with your ki!	Vou achar alguém do nível do seu ki!
+Let's see who's online!	Vamos ver quem está online!
+Gather your friends!	Reúna seus amigos!
+Got a code?	Tem um código?
+Look your best!	Capriche no visual!
+Hello, warrior!	Olá, guerreiro!
+Choose	Escolher
+Confirm	Confirmar
+Find a match	Buscar partida
+A random rival among those searching right now, one on one. No time limit, and you can train while you wait.	Um rival aleatório entre quem está buscando agora mesmo, um contra um. Sem limite de tempo, e você pode treinar enquanto espera.
+Open a lobby and share its code (or your address). Up to 8: two play, the others watch or wait. Rules, rematches and tournaments inside.	Abra uma sala e compartilhe o código (ou seu endereço). Até 8: dois jogam e os outros assistem ou esperam a vez. Regras, revanche e torneio dentro dela.
+Type your friend's lobby code to play or watch. 'By Address' joins with the owner's IP and port.	Digite o código da sala do seu amigo para jogar ou assistir. «Por endereço» entra com o IP e a porta de quem abriu.
+A quick search in the teams' queue: each picks up to five fighters.	Busca rápida na fila de equipes: cada um escolhe até cinco lutadores.
+Find any player with an account, send a request and, once accepted, chat in the game. You can remove friends at any time.	Procure qualquer jogador com conta, envie uma solicitação e, quando for aceita, converse dentro do jogo. Você pode remover amigos quando quiser.
+Your card: name, fighter icon, country, colour and title. Your rival sees your icon and country.	Seu cartão: nome, ícone de personagem, país, cor e título. Seu rival vê seu ícone e seu país.
+This menu's language, the buttons shown and the look (classic, DBZ or DB GT). The network options are in F1 > Online.	O idioma deste menu, o tipo de botões mostrados e o estilo (clássico, DBZ ou DB GT). As opções de rede ficam em F1 > Online.
+N O W	A G O R A
+Matchmaking service	Servidor de partidas
+connected	conectado
+no answer	sem resposta
+no data	sem dados
+Waiting (one on one)	Na fila (1 contra 1)
+Waiting (teams)	Na fila (equipes)
+Automatic	Automático
+Search region	Região de busca
+Your local network address	Seu endereço na rede local
+'By Address' port	Porta de «Por endereço»
+Last address	Último endereço
+none	nenhum
+Wins / losses (this PC)	Vitórias / derrotas (este PC)
+Country	País
+STYLE 1	ESTILO 1
+STYLE 2	ESTILO 2
+CLASSIC	CLÁSSICO
+LOW	BAIXO
+HIGH	ALTO
+SPLIT	DIVIDIDA
+FULL SCREEN	INTEIRA
+Close	Fechar
+Style 1 (cosmic)	Estilo 1 (cósmico)
+Style 2 (stone)	Estilo 2 (pedra)
+Classic	Clássico
+Low	Baixo
+Off	Desativado
+High	Alto
+Split screen	Tela dividida
+Full screen	Tela inteira
+The view only changes your own screen. Network: F1 > Online.	A vista só muda a sua tela, não a do rival. Rede: F1 > Online.
+Icon	Ícone
+Card colour	Cor do cartão
+Title	Título
+Link Discord	Vincular Discord
+Account	Conta
+Delete profile	Apagar perfil
+Saga	Saga
+Letter	Letra
+THAT TITLE IS STILL LOCKED	ESSE TÍTULO AINDA ESTÁ BLOQUEADO
+SAVED	SALVO
+No, go back	Não, voltar
+Hold 3 s: delete	Segurar 3 s: apagar
+PROFILE DELETED: NAME, ICON, COUNTRY, COLOUR AND RECORD OF THIS PC	PERFIL APAGADO: NOME, ÍCONE, PAÍS, COR E HISTÓRICO DESTE PC
+LOCKED: LINKING DISCORD NEEDS ACCOUNTS ON THE SERVICE	BLOQUEADO: VINCULAR O DISCORD PRECISA DE CONTAS NO SERVIDOR
+YOUR NAME IS YOUR ACCOUNT'S: FOR ANOTHER, LOG OUT AND CREATE ANOTHER ACCOUNT	SEU NOME É O DA SUA CONTA: PARA USAR OUTRO, SAIA DA CONTA E CRIE OUTRA
+Choose an icon	Escolher ícone
+Choose a country	Escolher país
+Type to search...	Digite para buscar...
+Search...	Buscar...
+no original portrait	sem retrato original
+its forms →	suas formas →
+the default icon	o ícone padrão
+Only the game's fighters, with their original portraits. Only the fighter's number is sent to your rival.	Só personagens do jogo, com seus retratos originais. Para o rival só vai o número do personagem.
+CURRENT	ATUAL
+Type to search, or jump by first letter with L1 / R1. The flags are drawn by code, simplified.	Digite para buscar, ou pule pela primeira letra com L1 / R1. As bandeiras são desenhadas por código, simplificadas.
+G R A D I E N T S        P L A I N        S P E C I A L	D E G R A D Ê S        L I S O S        E S P E C I A I S
+Now: 	Agora: 
+   →   	   →   
+The card on the right shows the colour before it is kept. The name and the numbers read on every one.	O cartão da direita mostra a cor antes de salvar. O nome e os números ficam legíveis em todas.
+on your card	no seu cartão
+unlocked	desbloqueado
+Your name has more than 20 letters: your rival will not see your icon or country. Shorten it to 20 or fewer.	Seu nome tem mais de 20 letras: seu rival não verá seu ícone nem seu país. Encurte para 20 ou menos.
+It is your account's name: the same in lobbies, quick match, friends and the rankings. For another, log out and create another account.	É o nome da sua conta: o mesmo nas salas, na busca rápida e nos amigos. Para usar outro, saia da conta e crie outra.
+The name your rivals see: 3 to 20 characters (letters, numbers and - _ . ! ? # & * +). Once kept, your account is created with it.	O nome que seus rivais veem: de 3 a 20 caracteres (letras, números e - _ . ! ? # & * +). Ao salvar, sua conta é criada com ele.
+Locked: linking Discord needs accounts on the matchmaking service, which it does not have yet.	Bloqueado: vincular o Discord precisa de contas no servidor de partidas, que ainda não as tem.
+Your profile is linked to your account: name, icon, country and colour are kept on the service and follow you to another PC. Logging out deletes nothing.	Seu perfil está vinculado à sua conta: nome, ícone, país e cor ficam no servidor e acompanham você em outro PC. Sair da conta não apaga nada.
+No account: your profile lives only on this PC. Create your account or log in, and the profile is linked: the same name, icon, country and colour on any PC.	Sem conta: seu perfil existe só neste PC. Crie sua conta ou entre na sua e o perfil é vinculado: o mesmo nome, ícone, país e cor em qualquer PC.
+Deletes from this PC your name, icon, country, colour, title and online record. Your saves and the game are not touched. It asks first.	Apaga deste PC seu nome, ícone, país, cor, título e histórico online. Não mexe nos seus jogos salvos nem no jogo. Pede confirmação.
+Delete your profile from this PC?	Apagar seu perfil deste PC?
+Your name, icon, country, colour, title and online record on this PC are deleted. It cannot be undone. Your saves and the game are not touched.	Seu nome, ícone, país, cor, título e histórico online deste PC são apagados. Não dá para desfazer. Seus jogos salvos e o jogo não são tocados.
+To confirm type DELETE and press Enter, or hold □ (square) for 3 seconds:	Para confirmar digite APAGAR e aperte Enter, ou segure □ (quadrado) por 3 segundos:
+O N L I N E   B A T T L E   ›   P R O F I L E	B A T A L H A   O N L I N E   ›   P E R F I L
+needs the service	precisa do servidor
+linked	vinculada
+create or log in	criar ou entrar
+●  L I V E   P R E V I E W	●  P R É V I A   A O   V I V O
+Y O U R   C A R D	S E U   C A R T Ã O
+Type	Digitar
+Done	Pronto
+Your icon: your rival sees it before the battle.	Seu ícone: seu rival o vê antes da luta.
+Your country is shown beside your name.	Seu país aparece ao lado do seu nome.
+This is how your card will look.	É assim que vão ver seu cartão.
+Your player card, linked to your account: it follows you to any PC.	Seu cartão de jogador, vinculado à sua conta: acompanha você em qualquer PC.
+Your player card. Without an account, it is kept on this PC only.	Seu cartão de jogador. Sem conta, fica salvo só neste PC.
+Online Battle	Batalha Online
+%d fighters and forms of the game	%d personagens e transformações do jogo
+%d countries	%d países e «Sem país»
+%d found	%d resultados
+%d wins and %d losses will be lost	Serão perdidas %d vitórias e %d derrotas
+%d of %d letters	%d de %d letras
+The account service does not answer. Private lobbies still work.	O servidor de contas não responde. As salas privadas continuam funcionando.
+That name is taken: choose another, or log in with its password.	Esse nome já está em uso: escolha outro ou entre com a senha dele.
+That name cannot be used: 3 to 20 letters or digits, no insults.	Nome inválido: de 3 a 20 letras ou números, sem insultos.
+The password needs at least 8 varied characters, and cannot be the name.	A senha precisa de pelo menos 8 caracteres, variados e diferentes do nome.
+Wrong name or password.	Nome ou senha incorretos.
+Your session has run out: log in again.	Sua sessão expirou: entre de novo.
+This account is banned.	Esta conta está bloqueada.
+Too many tries: wait a few minutes.	Muitas tentativas: espere alguns minutos.
+The account is deleted from the service.	Conta apagada do servidor.
+The service did not take that. Try again.	O servidor não aceitou isso. Tente de novo.
+NOW CHOOSE A PASSWORD AND PRESS "CREATE A NEW ACCOUNT": YOUR PROFILE IS LINKED	AGORA ESCOLHA UMA SENHA E APERTE «CRIAR CONTA NOVA»: SEU PERFIL FICA VINCULADO
+CREATE YOUR ACCOUNT OR LOG IN: YOUR PROFILE IS LINKED	CRIE SUA CONTA OU ENTRE NA SUA: SEU PERFIL FICA VINCULADO
+LOGGED IN: YOUR PROFILE IS LINKED TO YOUR ACCOUNT	VOCÊ ENTROU: SEU PERFIL ESTÁ VINCULADO À SUA CONTA
+LOGGED IN	VOCÊ ENTROU NA CONTA
+O N L I N E   B A T T L E   ›   A C C O U N T	B A T A L H A   O N L I N E   ›   C O N T A
+Log out	Sair da conta
+Delete account	Apagar conta
+Password	Senha
+Log in	Entrar
+Create a new account	Criar conta nova
+Your account	Sua conta
+Deleting the account removes your name, password, country, icon, points, friends and messages from the service. It cannot be undone. Your password is asked for. Private lobbies need no account.	Apagar a conta remove do servidor seu nome, senha, país, ícone, pontos, amigos e mensagens. Não dá para desfazer. A senha será pedida. Para as salas privadas não é preciso ter conta.
+Ranked battles, friends, the chat and your profile on another PC need it. The password has 8 characters or more and is kept neither on this PC nor on the service (only a digest nobody can read). Do not use one you have elsewhere. There is no e-mail: if you forget it, the administrator has to give you a new one.	É necessária para os amigos, o chat e para levar seu perfil a outro PC. A senha tem 8 caracteres ou mais e não fica salva neste PC nem no servidor (só um resumo que ninguém consegue ler). Não use uma que você tenha em outro lugar. Não há e-mail: se esquecer, terá que pedir uma nova ao administrador.
+Your player name	Seu nome de jogador
+Your password	Sua senha
+Password, to delete the account	Senha, para apagar a conta
+Type with the keyboard or the controller.	Digite com o teclado ou com o controle.
+Your account.	Sua conta.
+Log in, or create an account.	Entre na sua conta ou crie uma nova.
+My friends	Meus amigos
+Requests	Solicitações
+Find a player	Buscar jogador
+unknown	sem dados
+now	agora
+In a match	Em luta
+Searching a match	Buscando partida
+Online	Online
+Away 	Desconectado 
+Remove friend	Remover amigo
+Add	Adicionar
+Accept	Aceitar
+Refuse	Recusar
+Take back the request	Cancelar solicitação
+LOG IN TO USE FRIENDS	ENTRE NA SUA CONTA PARA USAR AMIGOS
+TYPE AT LEAST 3 LETTERS OF THE NAME	DIGITE PELO MENOS 3 LETRAS DO NOME
+Open	Abrir
+Tabs	Abas
+wants to be your friend	quer ser seu amigo
+request sent	solicitação enviada
+that's you	é você
+O N L I N E   B A T T L E   ›   F R I E N D S	B A T A L H A   O N L I N E   ›   A M I G O S
+Type a name (□)	Digite um nome (□)
+Asking the service...	Perguntando ao servidor...
+The service does not answer	O servidor não responde
+No friends yet: find them in 'Find a player'.	Você ainda não tem amigos: procure em «Buscar jogador».
+No requests.	Não há solicitações.
+Nobody by that name.	Ninguém com esse nome.
+Search by their account's name.	Busque pelo nome da conta da pessoa.
+C O U N T R Y	P A Í S
+Removing asks first. There is no blocking.	Remover pede confirmação. Não há opção de bloquear.
+Find any player with an account and send a request. Once accepted you are both friends: you see who is online, you can chat. You can remove a friend or refuse a request at any time.	Procure qualquer jogador com conta e envie uma solicitação. Quando for aceita, vocês dois são amigos: veem se o outro está online e podem conversar. Você pode remover um amigo ou recusar uma solicitação quando quiser.
+You can be friends again with another request.	Vocês podem voltar a ser amigos com outra solicitação.
+Remove	Remover
+Type at least 3 letters of the name.	Digite pelo menos 3 letras do nome.
+Rematch?	Revanche?
+A private lobby?	Uma em sala privada?
+Open a lobby and send me the code	Abra uma sala e me passe o código
+Brb	Já volto
+Good fight!	Boa luta!
+Friend / line	Amigo / frase
+Write	Escrever
+Send the line	Enviar frase
+O N L I N E   B A T T L E   ›   F R I E N D S   ›   C H A T	B A T A L H A   O N L I N E   ›   A M I G O S   ›   C H A T
+Away	Desconectado
+ · seen	 · visto
+No messages yet. Say hello!	Vocês ainda não conversaram. Diga oi!
+Press ✕ to write a message	Aperte ✕ para escrever uma mensagem
+Choose a friend to talk to.	Escolha um amigo para conversar.
+Messages arrive even if your friend is away (the last 100 are kept).	As mensagens chegam mesmo se seu amigo estiver desconectado (as últimas 100 ficam salvas).
+%d min ago	há %d min
+%d h ago	há %d h
+%d days ago	há %d dias
+Remove %s from your friends?	Remover %s dos seus amigos?
+%d friends  ·  %d online	%d amigos  ·  %d online
+To %s	Para %s
+Oops! No answer from the service	Ops! Sem conexão com o servidor
+Quick search: a random rival.	Busca rápida: um rival aleatório.
+%d W  %d L  	%d V  %d D  
+Rival	Rival
+CPU	CPU
+Random	Aleatório
+Custom	Criados
+Locked	Bloqueado
+Saga: 	Saga 
+Already in your team	Já está na sua equipe
+◀ ▶ form	◀ ▶ forma
+Y O U R   T E A M	S U A   E Q U I P E
+Team ready	Equipe pronta
+ready	pronto
+choosing…	escolhendo…
+R A N K E D   ›   Y O U R   T E A M   O F   3	S U A   E Q U I P E   D E   3
+T E A M   B A T T L E   ›   Y O U R   T E A M	L U T A   E M   E Q U I P E   ›   S U A   E Q U I P E
+P L A Y E R   2   ›   T H E I R   T E A M	J O G A D O R   2   ›   S U A   E Q U I P E
+P L A Y E R   1   ›   T H E I R   T E A M	J O G A D O R   1   ›   S U A   E Q U I P E
+Choose your fighters	Escolha seus lutadores
+Waiting for your rival to finish…	Esperando seu rival terminar…
+◀▶ fighter   ▲▼ row	◀▶ lutador   ▲▼ linha
+Form	Forma
+To the team	Para a equipe
+Team slot	Lugar na equipe
+T H E   T E A M S	A S   E Q U I P E S
+Stage choice in	Escolha de cenário em
+Noon	Meio-dia
+Evening	Tarde
+Night	Noite
+Music	Música
+The roulette decides!	A roleta decide!
+R A N K E D   ›   S T A G E	C E N Á R I O
+T E A M   B A T T L E   ›   S T A G E	L U T A   E M   E Q U I P E   ›   C E N Á R I O
+Choose the stage	Escolha o cenário
+M U S I C	M Ú S I C A
+Press ✕ to choose the battle's song.	Aperte ✕ para escolher a música da luta.
+V O T E S	V O T O S
+Choosing: 	Escolhendo: 
+If they differ, a roulette spins between the two.	Se não coincidirem, uma roleta gira entre os dois votos.
+VOTED	VOTADO
+◀▶ stage   ▲▼ time of day	◀▶ cenário   ▲▼ hora do dia
+Choose music	Escolher música
+Vote	Votar
+Take back the vote	Retirar voto
+Back to the teams	Voltar às equipes
+row %d of %d	linha %d de %d
+  ·  %d forms	  ·  %d formas
+%d forms	%d formas
+%d	%d.º
+S T A G E   %d   O F   %d	C E N Á R I O   %d   D E   %d
+%d times of day  ·  ▲▼ to change	%d horas do dia  ·  ▲▼ para mudar
+%s WINS THE SERIES	%s VENCE A SÉRIE
+%s WINS THE MATCH	%s VENCE A PARTIDA
+Update %s is ready	Atualização %s pronta
+It is downloaded and checked. Restart the game to install it? Your saves, your account and your settings are not touched.	Já foi baixada e verificada. Reiniciar o jogo para instalá-la? Seus saves, sua conta e suas configurações não são alterados.
+Restart now	Reiniciar agora
+Later	Mais tarde
+An update is ready. Restart now, or later.	Há uma atualização pronta. Reiniciar agora ou mais tarde.
+Update %s available. F1 to update.	Há uma atualização: %s (F1)
+Downloading update %s: %d%%	Baixando a atualização %s: %d%%
+Update %s is ready: F1 to restart	Atualização %s pronta: F1 para reiniciar
+Updated to version %s.	Jogo atualizado para a versão %s.
+Update %s available (this is %s).	Há uma versão nova: %s (você tem a %s).
+Downloading %s: %d%% (%.1f of %.1f MB). You can go on playing.	Baixando a %s: %d%% (%.1f de %.1f MB). Você pode continuar jogando.
+Checking the download of %s...	Verificando o download da %s...
+Update %s is downloaded and verified.	A versão %s foi baixada e verificada.
+Installing %s...	Instalando a %s...
+Finish the online session first.	Termine antes a partida online.
+The update to %s was not installed: %s	A atualização para a %s não foi instalada: %s
+Update now	Atualizar agora
+Try again	Tentar de novo
+Hide what's new	Ocultar as novidades
+What's new	Novidades
+Release page	Página da versão
+(installed: %s)	(instalada: %s)
+(own build: updated by hand)	(versão própria: atualizada à mão)
+RANKED · best of %d	RANQUEADA · melhor de %d
+The match is over. Working out the points...	A partida acabou. Calculando os pontos...
+The connection was lost while you led 1-0: the win is yours.	A conexão caiu quando você vencia por 1-0: a vitória é sua.
+The connection was lost while your rival led 1-0.	A conexão caiu quando seu rival vencia por 1-0.
+FIGHT %d: A DRAW	LUTA %d: EMPATE
+FIGHT %d IS OVER	LUTA %d ENCERRADA
+FT%d · best of %d	FT%d · melhor de %d
+New series	Nova série
+Next fight	Próxima luta
+Back to the lobby	Voltar para a sala
+Change characters	Trocar personagens
+Choosing...	Escolhendo...
+Another one!	Mais uma!
+Leaving	Vai para a sala
+Ready to fight!	Pronto para lutar!
+Wants to change	Quer trocar
+Take it back	Mudar de ideia
+Z Team	Equipe Z
+Super Team	Equipe Super
+%s: ready	%s: pronta
+Your turn: confirm the team	Sua vez: confirme a equipe
+%s: %s confirms	%s: %s confirma
+Your turn: choose your fighter	Sua vez: escolha seu lutador
+%s: %s is choosing	%s: %s escolhe
+Your turn!	Sua vez!
+%s is playing  ·  you have fighter %d	%s está jogando  ·  você usa o lutador %d
+Lobby connection (F2)	Conexão da sala (F2)
+Off (lockstep)	Desativado
+%d frames	%d quadros
+%d frame	%d quadro
+Only the one in charge of the lobby can change them.	Só quem manda na sala pode mudar isso.
+During a match they cannot change: back in the lobby they can.	Durante a partida não dá para mudar: faça isso de volta na sala.
+Arrows: choose and change. They count from the next match.	Setas: escolher e mudar. Valem a partir da próxima partida.
+Esc or F2: close	Esc ou F2: fechar
+No country	Sem país
+Afghanistan	Afeganistão
+Albania	Albânia
+Germany	Alemanha
+Andorra	Andorra
+Angola	Angola
+Antigua and Barbuda	Antígua e Barbuda
+Saudi Arabia	Arábia Saudita
+Algeria	Argélia
+Argentina	Argentina
+Armenia	Armênia
+Australia	Austrália
+Austria	Áustria
+Azerbaijan	Azerbaijão
+Bahamas	Bahamas
+Bangladesh	Bangladesh
+Barbados	Barbados
+Bahrain	Bahrein
+Belgium	Bélgica
+Belize	Belize
+Benin	Benin
+Belarus	Belarus
+Myanmar	Mianmar
+Bolivia	Bolívia
+Bosnia and Herzegovina	Bósnia e Herzegovina
+Botswana	Botsuana
+Brazil	Brasil
+Brunei	Brunei
+Bulgaria	Bulgária
+Burkina Faso	Burkina Faso
+Burundi	Burundi
+Bhutan	Butão
+Cape Verde	Cabo Verde
+Cambodia	Camboja
+Cameroon	Camarões
+Canada	Canadá
+Qatar	Catar
+Chad	Chade
+Czechia	Tchéquia
+Chile	Chile
+China	China
+Cyprus	Chipre
+Colombia	Colômbia
+Comoros	Comores
+North Korea	Coreia do Norte
+South Korea	Coreia do Sul
+Ivory Coast	Costa do Marfim
+Costa Rica	Costa Rica
+Croatia	Croácia
+Cuba	Cuba
+Denmark	Dinamarca
+Dominica	Dominica
+Ecuador	Equador
+Egypt	Egito
+El Salvador	El Salvador
+United Arab Emirates	Emirados Árabes Unidos
+Eritrea	Eritreia
+Slovakia	Eslováquia
+Slovenia	Eslovênia
+Spain	Espanha
+United States	Estados Unidos
+Estonia	Estônia
+Eswatini	Essuatíni
+Ethiopia	Etiópia
+Philippines	Filipinas
+Finland	Finlândia
+Fiji	Fiji
+France	França
+Gabon	Gabão
+Gambia	Gâmbia
+Georgia	Geórgia
+Ghana	Gana
+Grenada	Granada
+Greece	Grécia
+Guatemala	Guatemala
+Guinea	Guiné
+Equatorial Guinea	Guiné Equatorial
+Guinea-Bissau	Guiné-Bissau
+Guyana	Guiana
+Haiti	Haiti
+Honduras	Honduras
+Hungary	Hungria
+India	Índia
+Indonesia	Indonésia
+Iraq	Iraque
+Iran	Irã
+Ireland	Irlanda
+Iceland	Islândia
+Marshall Islands	Ilhas Marshall
+Solomon Islands	Ilhas Salomão
+Israel	Israel
+Italy	Itália
+Jamaica	Jamaica
+Japan	Japão
+Jordan	Jordânia
+Kazakhstan	Cazaquistão
+Kenya	Quênia
+Kyrgyzstan	Quirguistão
+Kiribati	Kiribati
+Kuwait	Kuwait
+Laos	Laos
+Lesotho	Lesoto
+Latvia	Letônia
+Lebanon	Líbano
+Liberia	Libéria
+Libya	Líbia
+Liechtenstein	Liechtenstein
+Lithuania	Lituânia
+Luxembourg	Luxemburgo
+North Macedonia	Macedônia do Norte
+Madagascar	Madagascar
+Malaysia	Malásia
+Malawi	Malaui
+Maldives	Maldivas
+Mali	Mali
+Malta	Malta
+Morocco	Marrocos
+Mauritius	Maurício
+Mauritania	Mauritânia
+Mexico	México
+Micronesia	Micronésia
+Moldova	Moldávia
+Monaco	Mônaco
+Mongolia	Mongólia
+Montenegro	Montenegro
+Mozambique	Moçambique
+Namibia	Namíbia
+Nauru	Nauru
+Nepal	Nepal
+Nicaragua	Nicarágua
+Niger	Níger
+Nigeria	Nigéria
+Norway	Noruega
+New Zealand	Nova Zelândia
+Oman	Omã
+Netherlands	Países Baixos
+Pakistan	Paquistão
+Palau	Palau
+Panama	Panamá
+Papua New Guinea	Papua-Nova Guiné
+Paraguay	Paraguai
+Peru	Peru
+Poland	Polônia
+Portugal	Portugal
+United Kingdom	Reino Unido
+Central African Republic	República Centro-Africana
+Republic of the Congo	República do Congo
+DR Congo	RD Congo
+Dominican Republic	República Dominicana
+Rwanda	Ruanda
+Romania	Romênia
+Russia	Rússia
+Samoa	Samoa
+Saint Kitts and Nevis	São Cristóvão e Névis
+San Marino	San Marino
+Saint Vincent and the Grenadines	São Vicente e Granadinas
+Saint Lucia	Santa Lúcia
+Sao Tome and Principe	São Tomé e Príncipe
+Senegal	Senegal
+Serbia	Sérvia
+Seychelles	Seicheles
+Sierra Leone	Serra Leoa
+Singapore	Singapura
+Syria	Síria
+Somalia	Somália
+Sri Lanka	Sri Lanka
+South Africa	África do Sul
+Sudan	Sudão
+South Sudan	Sudão do Sul
+Sweden	Suécia
+Switzerland	Suíça
+Suriname	Suriname
+Thailand	Tailândia
+Tanzania	Tanzânia
+Tajikistan	Tajiquistão
+East Timor	Timor-Leste
+Togo	Togo
+Tonga	Tonga
+Trinidad and Tobago	Trinidad e Tobago
+Tunisia	Tunísia
+Turkmenistan	Turcomenistão
+Turkey	Turquia
+Tuvalu	Tuvalu
+Ukraine	Ucrânia
+Uganda	Uganda
+Uruguay	Uruguai
+Uzbekistan	Uzbequistão
+Vanuatu	Vanuatu
+Vatican City	Vaticano
+Venezuela	Venezuela
+Vietnam	Vietnã
+Yemen	Iêmen
+Djibouti	Djibuti
+Zambia	Zâmbia
+Zimbabwe	Zimbábue
+Palestine	Palestina
+Taiwan	Taiwan
+Kosovo	Kosovo
+Puerto Rico	Porto Rico
+Hong Kong	Hong Kong
+Goku (Early)	Goku (início)
+Goku (Med)	Goku (meio)
+Goku (Med) Super Saiyan	Goku (meio) Super Saiyajin
+Goku (End)	Goku (final)
+Goku (End) Super Saiyan	Goku (final) Super Saiyajin
+Goku (End) Super Saiyan 2	Goku (final) Super Saiyajin 2
+Goku (End) Super Saiyan 3	Goku (final) Super Saiyajin 3
+Goku (GT)	Goku (GT)
+Goku (GT) Super Saiyan	Goku (GT) Super Saiyajin
+Goku (GT) Super Saiyan 3	Goku (GT) Super Saiyajin 3
+Goku (GT) Super Saiyan 4	Goku (GT) Super Saiyajin 4
+Kid Goku	Goku criança
+Great Ape	Oozaru
+Kid Gohan	Gohan criança
+Teen Gohan	Gohan jovem
+Teen Gohan Super Saiyan	Gohan jovem Super Saiyajin
+Teen Gohan Super Saiyan 2	Gohan jovem Super Saiyajin 2
+Gohan	Gohan
+Gohan Super Saiyan	Gohan Super Saiyajin
+Gohan Super Saiyan 2	Gohan Super Saiyajin 2
+Great Saiyaman	Grande Saiyaman
+Ultimate Gohan	Gohan místico
+Piccolo (Early)	Piccolo (início)
+Piccolo (End)	Piccolo (final)
+Nail	Nail
+Krillin	Kuririn
+Yamcha	Yamcha
+Tien	Tenshinhan
+Chiaotzu	Chaos
+Vegeta (Scouter)	Vegeta (rastreador)
+Vegeta (Scouter) Great Ape	Vegeta (rastreador) Oozaru
+Vegeta	Vegeta
+Vegeta Super Saiyan	Vegeta Super Saiyajin
+Super Vegeta	Super Vegeta
+Vegeta (2nd Form)	Vegeta (2.ª forma)
+Vegeta (2nd Form) Super Saiyan	Vegeta (2.ª forma) Super Saiyajin
+Vegeta (2nd Form) Super Saiyan 2	Vegeta (2.ª forma) Super Saiyajin 2
+Majin Vegeta	Majin Vegeta
+Vegeta (2nd Form) Super Saiyan 4	Vegeta (2.ª forma) Super Saiyajin 4
+Trunks (Sword)	Trunks (espada)
+Trunks (Sword) Super Saiyan	Trunks (espada) Super Saiyajin
+Trunks	Trunks
+Trunks Super Saiyan	Trunks Super Saiyajin
+Super Trunks	Super Trunks
+Kid Trunks	Trunks criança
+Kid Trunks Super Saiyan	Trunks criança Super Saiyajin
+Goten	Goten
+Goten Super Saiyan	Goten Super Saiyajin
+Gotenks	Gotenks
+Gotenks Super Saiyan	Gotenks Super Saiyajin
+Gotenks Super Saiyan 3	Gotenks Super Saiyajin 3
+Vegito	Vegetto
+Super Vegito	Super Vegetto
+Super Gogeta	Super Gogeta
+Gogeta Super Saiyan 4	Gogeta Super Saiyajin 4
+Mr Satan	Mr. Satan
+Videl	Videl
+Great Saiyaman 2	Grande Saiyaman 2
+Supreme Kai	Kaioshin
+Kibito Kai	Kibitoshin
+Yajirobe	Yajirobe
+Paikuhan	Paikuhan
+Tapion	Tapion
+Pan	Pan
+Uub	Uub
+Majuub	Majuub
+Master Roshi	Mestre Kame
+Master Roshi Full Power	Mestre Kame poder máximo
+Grandpa Gohan	Vovô Gohan
+Namu	Namu
+Hatchan	Hatchan
+King Vegeta	Rei Vegeta
+King Vegeta Great Ape	Rei Vegeta Oozaru
+Bardock	Bardock
+Bardock Great Ape	Bardock Oozaru
+Celipa	Celipa
+Celipa Great Ape	Celipa Oozaru
+Raditz	Raditz
+Raditz Great Ape	Raditz Oozaru
+Saibamen	Saibamen
+Nappa	Nappa
+Nappa Great Ape	Nappa Oozaru
+Zarbon	Zarbon
+Zarbon Transformed	Zarbon transformado
+Dodoria	Dodoria
+Cui	Cui
+Ginyu	Ginyu
+Recoome	Recoome
+Burter	Burter
+Jeice	Jeice
+Guldo	Guldo
+Frieza 1st Form	Freeza 1.ª forma
+Frieza 2nd Form	Freeza 2.ª forma
+Frieza 3rd Form	Freeza 3.ª forma
+Frieza Final Form	Freeza forma final
+Frieza 100% Power	Freeza 100 %
+Mecha Frieza	Freeza mecânico
+King Cold	Rei Cold
+Appule	Appule
+Frieza Soldier	Soldado de Freeza
+Android 16	Androide 16
+Android 17	Androide 17
+Android 18	Androide 18
+Android 19	Androide 19
+Android 2	Androide 2
+Cell 1st Form	Cell 1.ª forma
+Cell 2nd Form	Cell 2.ª forma
+Perfect Cell	Cell perfeito
+Super Perfect Cell	Super Cell perfeito
+Cell Jr	Cell Jr
+Babidi	Babidi
+Dabura	Dabura
+Majin Buu	Majin Buu
+Evil Buu	Buu maligno
+Super Buu	Super Buu
+Super Buu Gotenks Absorbed	Super Buu (Gotenks absorvido)
+Super Buu Gohan Absorbed	Super Buu (Gohan absorvido)
+Kid Buu	Buu criança
+Garlic Jr	Garlic Jr
+Super Garlic Jr	Super Garlic Jr
+Wheelo	Wheelo
+Turles	Turles
+Turles Great Ape	Turles Oozaru
+Slug	Slug
+Slug Giant	Slug gigante
+Sauza	Sauza
+Cooler	Cooler
+Cooler Final Form	Cooler forma final
+Metal Cooler	Cooler metálico
+Android 13	Androide 13
+Android 13 Fusion	Androidee 13 fusão
+Broly	Broly
+Broly Super Saiyan	Broly Super Saiyajin
+Broly Legendary Super Saiyan	Broly Super Saiyajin Lendário
+Zangya	Zangya
+Bojack	Bojack
+Bojack 100% Power	Bojack 100 %
+Janemba	Janemba
+Super Janemba	Super Janemba
+Hildegarn	Hildegarn
+Baby Vegeta	Baby Vegeta
+Super Baby 1	Super Baby 1
+Super Baby 2	Super Baby 2
+Super Baby Great Ape	Super Baby Oozaru
+Super 17	Super 17
+Nuova Shenron	Nuova Shenron
+Shin Shenron	Shin Shenron
+Omega Shenron	Omega Shenron
+Taopaipai	Tao Pai Pai
+Cyborg Tao	Tao Ciborgue
+General Blue	General Blue
+Akuman	Akuman
+Pilaf Machine	Máquina do Pilaf
+Pilaf Machine Fusion	Máquina do Pilaf (fusão)
+Tambourine	Tambourine
+Demon King Piccolo	Rei Demônio Piccolo
+Arale	Arale
+Chichi	Chichi
+Spopovich	Spopovich
+Future Gohan	Gohan do futuro
+Future Gohan Super Saiyan	Gohan do futuro Super Saiyajin
+Wasteland	Terra devastada
+Rocky Area	Área rochosa
+Planet Namek	Planeta Namekusei
+Dying Namek	Namekusei em ruínas
+World Tournament	Torneio Mundial
+Kami's Lookout	Templo de Kami-Sama
+Cell Games	Jogos de Cell
+Supreme Kai's World	Mundo dos Kaioshins
+Hyperbolic Time Chamber	Sala do Tempo
+City Ruins	Cidade em ruínas
+Mountain Road	Estrada da montanha
+Islands	Ilhas
+Kame House	Casa do Kame
+Planet	Planeta
+Glacier	Geleira
+Ruined Earth	Terra em ruínas
+Outer Space	Espaço
+Penguin Village	Vila Pinguim
+Hell	Inferno
+Desert	Deserto
+King's Castle	Castelo do Rei
+Muscle Tower	Torre Muscle
+Mount Paozu	Monte Paozu
+Recruit	Recruta
+Warrior	Guerreiro
+Kai's Warrior	Guerreiro do Kaioh
+Super Warrior	Super Guerreiro
+Saiyan Legend	Lenda Saiyajin
+Unstoppable	Imparável
+Undefeated	Invicto
+Veteran	Veterano
+RECRUIT	RECRUTA
+WARRIOR	GUERREIRO
+ELITE	ELITE
+SUPER WARRIOR	SUPER GUERREIRO
+MASTER	MESTRE
+LEGEND	LENDA
+PlayStation	PlayStation
+Xbox	Xbox
+Keyboard	Teclado
+Sunset	Pôr do sol
+Gold	Ouro
+Ocean	Oceano
+Emerald	Esmeralda
+Kai	Kaioh
+Majin	Majin
+Fury	Fúria
+Red	Vermelho
+Orange	Laranja
+Yellow	Amarelo
+Green	Verde
+Turquoise	Turquesa
+Blue	Azul
+Indigo	Índigo
+Violet	Violeta
+Fuchsia	Fúcsia
+Earth	Terra
+Steel	Aço
+Grey	Cinza
+Old gold	Ouro velho
+Silver	Prata
+Aurora	Aurora
+Cosmos	Cosmos
+All	Todos
+Saiyan	Saiyajin
+Frieza	Freeza
+Cell	Cell
+Buu	Buu
+GT	GT
+Films	Filmes
+Dragon Ball	Dragon Ball
+Online menu language	Idioma do menu online
+Buttons shown	Botões mostrados
+Menu look	Estilo do menu
+Menu effects	Efeitos do menu
+View in online fights	Vista nas lutas online
+Connecting to your rival...	Conectando com seu rival...
+Your rival "{name}" from {region} is here! The match begins.	Seu rival «{name}», de {region}, chegou! A luta começa.
+Your rival "{name}" is here! The match begins.	Seu rival «{name}» chegou! A luta começa.
+Round trip: ~{ms} ms	Ping: ~{ms} ms
+Z Team against Super Team: the match begins!	Equipe Z contra Equipe Super: a partida começa!
+North America	América do Norte
+South America	América do Sul
+Europe	Europa
+the Middle East	Oriente Médio
+Africa	África
+Asia	Ásia
+Oceania	Oceania
+Measuring...	Medindo...
+Not measured	Sem medição
+Very good	Muito boa
+Far away	Distante
+A little unstable	Um pouco instável
+Slow PC	PC lento
+Very far away	Muito distante
+Cutting out	Com cortes
+The connection is being measured: a few seconds.	Medindo a conexão: alguns segundos.
+Their game does not have this version yet. You can fight all the same.	O jogo dele ainda não tem esta versão. Vocês podem lutar assim mesmo.
+All set to fight!	Tudo pronto para lutar!
+Steady. You may notice a little delay because of the distance.	É estável. Pode haver um pouco de atraso pela distância.
+The fight may skip now and then. A cable is better than Wi-Fi.	A luta pode dar alguns saltos. Cabo é melhor que Wi-Fi.
+The line is fine, but their PC does not keep up: lower the graphics in F1.	A conexão está boa, mas o PC dele não dá conta: diminua os gráficos no F1.
+The delay will be noticed in the fight because of the distance.	O atraso vai ser sentido na luta pela distância.
+The data comes in bursts: try a network cable, and no downloads.	Os dados chegam aos saltos: tentem com cabo e sem downloads.
+Ping %d ms   Variation %d ms   Data lost %d%%	Ping %d ms   Variação %d ms   Dados perdidos %d%%
+The connection with %s cuts out	A conexão com %s tem cortes
+The fight may skip. Start all the same?	A luta pode dar saltos. Começar assim mesmo?
+Fight Anyway	Lutar assim mesmo
+The connection cuts out	Conexão com cortes
+Your rival's PC is slow	O PC do rival está lento
+Very far connection	Conexão muito distante
+Far connection	Conexão distante
+Friends	Amigos
+Profile	Perfil
+Options	Opções
+FRIENDS	AMIGOS
+PROFILE	PERFIL
+OPTIONS	OPÇÕES
+A random rival among those searching now: one on one, no time limit, and you train while you wait.	Um rival aleatório entre quem está buscando agora: um contra um, sem limite de tempo, e você treina enquanto espera.
+A lobby for your friends: up to eight, your rules, rematches and spectators.	Uma sala para seus amigos: até oito, suas regras, revanches e espectadores.
+A tournament of up to 32 players, one on one or three against three: the bracket is drawn at the start.	Um torneio de até 32 jogadores, um contra um ou três contra três: as chaves são sorteadas no início.
+Type your friend's lobby code, or their address, to play or watch.	Digite o código da sala do seu amigo, ou o endereço dele, para jogar ou assistir.
+Find players, send them a request and chat with them in the game.	Encontre jogadores, envie um pedido e converse com eles dentro do jogo.
+Your card: name, icon, country, colour and title. Your rival sees your icon and country.	Seu cartão: nome, ícone, país, cor e título. Seu rival vê seu ícone e seu país.
+The menu's language, the buttons shown and the menu's look.	O idioma do menu, os botões mostrados e o visual do menu.
+%02d:%02d  ·  %d waiting	%02d:%02d  ·  %d na fila
+DBZ	DBZ
+DB GT	DB GT
+ARE YOU SURE?	TEM CERTEZA?
+AFTER THE FIGHT	PÓS-COMBATE
+IN BATTLE	EM COMBATE
+PAUSE MENU	MENU DE PAUSA
+Navigate	Navegar
+Select	Selecionar
+COM LEVEL	NÍVEL COM
+No choice: next fight	Sem escolha: próxima luta
+CHOOSING	ESCOLHENDO
+WAITING	ESPERANDO
+Items %d	Itens %d
+No items	Sem itens
+see	ver
+FORMS	FORMAS
+FREE	LIVRE
+PLAYER %s	JOGADOR %s
+TEAM %s	EQUIPE %s
+CONFIRMED	CONFIRMADO
+EXTRA	EXTRA
+ALL · %d	TODOS · %d
+Type a name	Digite um nome
+SEARCH BY NAME	BUSCAR POR NOME
+%d fighter	%d lutador
+%d fighters	%d lutadores
+ERASE	APAGAR
+NO FIGHTER WITH THAT NAME	NENHUM LUTADOR COM ESSE NOME
+That fighter is already in your team	Esse lutador já está na sua equipe
+You do not have enough DP left	Você não tem DP suficientes
+That fighter is locked	Esse lutador está bloqueado
+Your team is already full	Sua equipe já está completa
+You need more fighters	Faltam lutadores
+Letter / choose	Letra / escolher
+Erase	Apagar
+Go to the fighter	Ir ao lutador
+Place	Lugar
+Finish	Finalizar
+Choose again	Escolher de novo
+Browse	Navegar
+Forms	Formas
+Filter	Filtrar
+Leave	Sair
+Bronze	Bronze
+Platinum	Platina
+Diamond	Diamante
+Master	Mestre
+Grand Master	Grão-mestre
+Legend	Lenda
+Your rival left: the win is yours.	Seu rival saiu: a vitória é sua.
+You left the match.	Você abandonou a partida.
+Your rival left and did not come back.	Seu rival saiu e não voltou.
+Your game did not report in time.	Seu jogo não informou o resultado a tempo.
+Your rival's game was closed.	O jogo do seu rival foi fechado.
+Your game was closed in the middle of the fight.	Seu jogo foi fechado no meio da luta.
+Both games were closed: it does not count.	Os dois jogos foram fechados: não conta.
+The two games no longer agreed: it does not count.	Os dois jogos deixaram de coincidir: não conta.
+The connection between you was lost: it counts for nobody.	A conexão entre vocês caiu: não conta para ninguém.
+The connection was lost: it does not count.	A conexão caiu: não conta.
+A draw: it does not count.	Empate: não conta.
+The two games reported different results.	Os dois jogos informaram resultados diferentes.
+Too many lost connections in a day.	Conexões perdidas demais em um dia.
+The match does not count.	A partida não conta.
+Your game is an old version: update it to play ranked.	Seu jogo é uma versão antiga: atualize para jogar a ranqueada.
+Your game's data are modified or of another disc image: not for ranked.	Os dados do seu jogo estão modificados ou são de outra ISO: não servem para a ranqueada.
+You have to wait, for declining or for doubtful matches: try later.	Você precisa esperar, por recusar ou por partidas duvidosas: tente mais tarde.
+One of your matches is still open: wait until it is decided.	Uma das suas partidas ainda está em aberto: espere até que seja decidida.
+No rival in 15 minutes. Try again.	Nenhum rival em 15 minutos. Tente de novo.
+Find a battle	Buscar luta
+Rankings	Classificação
+Competitive profile	Perfil competitivo
+RANKED NEEDS AN ACCOUNT: LOG IN OR CREATE ONE	A RANQUEADA PRECISA DE UMA CONTA: ENTRE NA SUA OU CRIE UMA
+Decline	Recusar
+Skip	Pular
+CHECKING THE GAME'S DATA: TRY AGAIN IN A MOMENT	VERIFICANDO OS DADOS DO JOGO: TENTE EM ALGUNS SEGUNDOS
+The highest rank	O nível mais alto
+%d points to %s	faltam %d pontos para %s
+%d won  ·  %d lost  ·  %d%%	%d vitórias  ·  %d derrotas  ·  %d%%
+World: no. %d	Mundial: n.º %d
+  ·  country: no. %d	  ·  país: n.º %d
+Best MMR %d  ·  streak %d	Melhor MMR %d  ·  sequência %d
+First matches: %d of %d (they move more points)	Primeiras partidas: %d de %d (movem mais pontos)
+Season %d  ·  %d days left	Temporada %d  ·  faltam %d dias
+The two games reported different results: the administrator will review it.	Os dois jogos informaram resultados diferentes: o administrador vai revisar.
+Victory	Vitória
+Defeat	Derrota
+Victory against 	Vitória contra
+Defeat against 	Derrota contra
+a stronger rival	um rival superior
+a weaker rival	um rival inferior
+a rival of your level	um rival do seu nível
+R E S U L T   T O   S Y N C	R E S U L T A D O   P O R   S I N C R O N I Z A R
+R A N K E D	R A N Q U E A D A
+PENDING	PENDENTE
+Waiting for the result...	Esperando o resultado...
+The service does not answer: your match is kept on this PC.	O servidor não responde: sua partida está guardada neste PC.
+It is asked again by itself: your points will be brought up to date when it answers.	Ele tenta de novo sozinho: seus pontos serão atualizados quando responder.
+The service compares what the two games say. If your rival does not answer it is decided within 3 minutes. You may leave: nothing is lost.	O servidor compara o que dizem os dois jogos. Se seu rival não responder, é decidido em no máximo 3 minutos. Você pode sair: nada se perde.
+UNDER REVIEW	EM REVISÃO
+VICTORY	VITÓRIA
+DEFEAT	DERROTA
+VOID	ANULADA
+R A N K E D   ·   R E S U L T	R A N Q U E A D A   ·   R E S U L T A D O
+Y O U R   R I V A L   L E F T	S E U   R I V A L   A B A N D O N O U
+Y O U   L E F T	V O C Ê   A B A N D O N O U
+RANK UP!	SUBIU DE NÍVEL!
+Rank down	Caiu de nível
+%d points take you back to 	Com %d pontos você volta para
+MMR points	pontos de MMR
+Your points do not change until it is decided	Seus pontos não mudam até a decisão
+Your points do not change	Seus pontos não mudam
+No change	Sem mudanças
+no change	sem mudanças
+starts again	recomeça
+1 win	1 vitória
+%d wins	%d vitórias
+Streak	Sequência
+Best MMR	Melhor MMR
+no. %d	n.º %d
+World place	Posição mundial
+Ranked	Ranqueada
+RANKED	RANQUEADA
+O N L I N E   B A T T L E   ›   R A N K E D   3 V 3	B A T A L H A   O N L I N E   ›   R A N Q U E A D A   3 V 3
+Searching for a rival...	Buscando rival...
+Rivals within %d MMR points	Rivais a no máximo %d pontos de MMR
+Widening the search little by little	Ampliando a busca aos poucos
+Someone of your level first; the search widens with time.	Primeiro alguém do seu nível; a busca se amplia com o tempo.
+%d searching now	%d buscando agora
+Searching for a rival of your level.	Buscando um rival do seu nível.
+Rival found!	Rival encontrado!
+Connecting...	Conectando...
+Accepted. Waiting for your rival...	Aceita. Esperando seu rival...
+Do you accept the battle?	Aceita a luta?
+Linking the two games	Ligando os dois jogos
+Declining means a minute's wait.	Recusar tem uma espera de um minuto.
+If you cannot connect, you are back in the queue without penalty.	Se não conseguirem conectar, você volta para a fila sem penalidade.
+The ranked battle's result.	Resultado da luta ranqueada.
+Ranked service: no answer	Servidor da ranqueada: sem resposta
+Ranked service: connected	Servidor da ranqueada: conectado
+Ranked battles and the rankings cannot be had right now. Private lobbies and the rest of the game work as always. It is tried again by itself.	Agora não é possível jogar a ranqueada nem ver a classificação. As salas privadas e o resto do jogo funcionam normalmente. Ele tenta de novo sozinho.
+One on one, three fighters each, the best of three fights: the first to win two. The whole match moves your MMR once: beating someone better gives more points. No time limit and no pause. Closing the game or leaving the battle is a defeat.	Um contra um, três lutadores cada, melhor de três lutas: ganha quem chegar a duas. A partida inteira move seu MMR uma única vez: vencer alguém melhor dá mais pontos. Sem limite de tempo e sem pausa. Fechar o jogo ou sair da luta é uma derrota.
+You can search again in %d min	Você pode buscar de novo em %d min
+A 3 on 3 battle that moves your rank.	Luta 3 contra 3 que move seu nível.
+The 100 best of the world and of your country.	Os 100 melhores do mundo e do seu país.
+Your numbers and your ranked matches.	Seus números e suas partidas ranqueadas.
+See profile	Ver perfil
+World	Mundial
+Your country	Seu país
+CHOOSE YOUR COUNTRY IN THE PROFILE TO SEE ITS RANKING	ESCOLHA SEU PAÍS NO PERFIL PARA VER A CLASSIFICAÇÃO DELE
+O N L I N E   B A T T L E   ›   T O P   1 0 0	B A T A L H A   O N L I N E   ›   T O P   1 0 0
+Your place: no. %d  ·  %d MMR	Sua posição: n.º %d  ·  %d MMR
+Asking for the rankings...	Pedindo a classificação...
+No ranked matches have been played yet.	Ainda não há partidas ranqueadas jogadas.
+PLAYER	JOGADOR
+RANK	NÍVEL
+LOST	PERD.
+WIN %	% VIT.
+PLAYED	JOGADAS
+BEST MMR	MELHOR MMR
+By MMR. Whoever has played at least one is here.	Por MMR. Aparece quem jogou pelo menos uma.
+History	Histórico
+Under review	Em revisão
+Void	Anulada
+R A N K E D   ›   P R O F I L E	R A N Q U E A D A   ›   P E R F I L
+The numbers and the ranked matches.	Os números e as partidas ranqueadas.
+No matches yet	Ainda sem partidas
+BEST STREAK	MELHOR SEQUÊNCIA
+M O S T   U S E D	M A I S   U S A D O S
+%d time	%d vez
+%d times	%d vezes
+Match history	Histórico de partidas
+%d to %d of %d	%d a %d de %d
+No ranked matches yet.	Ainda não há partidas ranqueadas.
+Your numbers and your last ranked matches.	Seus números e suas últimas partidas ranqueadas.
+The ranked battle is over.	A luta ranqueada terminou.
+Ranked match called off: it counts for nobody.	Partida ranqueada cancelada: não conta para ninguém.
+3 on 3: your rank and the Top 100	3 contra 3: seu nível e o Top 100
+Show them who you are!	Mostre quem você é!
+Battles that move your MMR and your rank: a rival of your level, three fighters each, best of three. With the world's and your country's rankings, and your history.	Lutas que movem seu MMR e seu nível: um rival do seu nível, três lutadores cada, melhor de três. Com a classificação mundial e do seu país, e seu histórico.
+3 on 3 battles, best of three, that move your MMR and your rank, with the rankings and your history.	Lutas 3 contra 3, melhor de três, que movem seu MMR e seu nível, com a classificação e seu histórico.
+Rank	Nível
+Ranked battles: three fighters each, best of three. Climb the ranks and see the rankings!	Lutas ranqueadas: três lutadores cada, melhor de três. Suba de nível e veja a classificação!
+By MMR.	Por MMR.
+## es
+Resolución interna	Resolução interna
+La nitidez del juego. 1x es la de la PlayStation 2; más alta usa más memoria de vídeo.	A nitidez do jogo. 1x é a do PlayStation 2; mais alta usa mais memória de vídeo.
+Forma de la imagen	Formato da imagem
+Más ancha que 4:3 enseña más combate a los lados.	Mais largo que 4:3 mostra mais da luta nos lados.
+Filtro 2D	Filtro 2D
+Cómo se dibujan los menús, el texto y el marcador por encima de 1x.	Como os menus, o texto e o placar são desenhados acima de 1x.
+Pantalla completa	Tela cheia
+También con la tecla F11.	Também com a tecla F11.
+V-sync	V-sync
+Cada imagen espera a la pantalla: sin cortes, con algo más de retardo.	Cada imagem espera a tela: sem cortes, com um pouco mais de atraso.
+Saltar imágenes en vez de ir lento	Pular imagens em vez de ficar lento
+Si el PC no llega, el juego mantiene su velocidad y enseña menos imágenes.	Se o PC não aguentar, o jogo mantém a velocidade e mostra menos imagens.
+Menos retardo (experimental)	Menos atraso (experimental)
+La imagen sigue antes a tu pulsación. No se usa en línea; en un PC justo puede dar tirones.	A imagem responde antes ao seu botão. Não é usado online; em um PC no limite pode dar engasgos.
+Dibujar en otro núcleo (experimental)	Desenhar em outro núcleo (experimental)
+Más rápido si el procesador es lo lento. Se aplica al reiniciar.	Mais rápido se o processador for o gargalo. Vale ao reiniciar.
+Monitor	Monitor
+En qué pantalla se abre. Se aplica al reiniciar.	Em qual tela abre. Vale ao reiniciar.
+Renderizador	Renderizador
+Vulkan es más rápido; OpenGL, para PC sin Vulkan. Se aplica al reiniciar.	Vulkan é mais rápido; OpenGL, para PCs sem Vulkan. Vale ao reiniciar.
+FPS	FPS
+Imágenes por segundo en combate. La velocidad del juego y el online no cambian. F9 lo quita y lo pone.	Imagens por segundo na luta. A velocidade do jogo e o online não mudam. F9 liga e desliga.
+Tamaño del menú	Tamanho do menu
+El tamaño de esta ventana, el chat y los avisos.	O tamanho desta janela, do chat e dos avisos.
+Mostrar FPS y conexión	Mostrar FPS e conexão
+Un contador en la esquina, y la conexión en las partidas en línea.	Um contador no canto, e a conexão nas partidas online.
+Nueva selección de personajes y escenarios	Nova seleção de personagens e cenários
+Combates por equipos: cada jugador elige solo en su pantalla en una línea de sagas (en el mismo PC, por turnos), luego se revelan los dos equipos y los escenarios son portales con sus horas del día y los votos de los dos. En línea, para el escenario vale lo que tenga el anfitrión. Desactivado: las pantallas originales.	Lutas em equipe: os cenários são portais com suas horas do dia e os votos dos dois.
+Texturas (no hay ninguna)	Texturas (não há nenhuma)
+Pon las texturas (.dds o .png) en la carpeta «textures», junto al juego.	Coloque as texturas (.dds ou .png) na pasta «textures», ao lado do jogo.
+Contorno	Contorno
+La línea negra alrededor de los luchadores.	A linha preta ao redor dos lutadores.
+Silueta tras el escenario	Silhueta atrás do cenário
+El tinte que enseña a un luchador detrás del decorado.	A cor que mostra um lutador atrás do cenário.
+Tinte de lejanía	Cor da distância
+La bruma que colorea lo lejano.	A névoa que colore o que está longe.
+Brillos y destellos	Brilhos e reflexos
+El resplandor de lo luminoso y del cielo.	O brilho do que é luminoso e do céu.
+Desenfoque de lejanía	Desfoque de distância
+El fondo lejano, más suave.	O fundo distante, mais suave.
+Desenfoque de movimiento	Desfoque de movimento
+El decorado se difumina cuando la vista se mueve deprisa.	O cenário fica borrado quando a câmera se move rápido.
+Clima	Clima
+El polvo o la niebla de algunos escenarios. Sin él, esos escenarios van más rápido.	A poeira ou a névoa de alguns cenários. Sem ele, esses cenários rodam mais rápido.
+Cantidad de clima	Quantidade de clima
+Poco: la mitad de la bruma.	Pouco: metade da névoa.
+Fuerza del aura	Força da aura
+El brillo de los luchadores y sus auras. 100 % es el de la PlayStation 2; de fábrica, 60 %.	O brilho dos lutadores e de suas auras. 100 % é o do PlayStation 2; de fábrica, 60 %.
+Fuerza de los destellos	Força dos reflexos
+El resplandor del cielo y la luz. 100 % es el de la PlayStation 2; de fábrica, 60 %.	O brilho do céu e da luz. 100 % é o do PlayStation 2; de fábrica, 60 %.
+Desenfoque nítido	Desfoque nítido
+El desenfoque del escenario conserva el detalle de la resolución interna.	O desfoque do cenário mantém o detalhe da resolução interna.
+Música	Música
+El volumen de la música del juego.	O volume da música do jogo.
+Efectos de sonido	Efeitos sonoros
+Golpes, explosiones y sonidos de los menús.	Golpes, explosões e sons dos menus.
+Voces	Vozes
+Las voces de los luchadores y los diálogos.	As vozes dos lutadores e os diálogos.
+Sonidos del escenario	Sons do cenário
+El viento, el agua y demás sonidos del lugar.	O vento, a água e outros sons do lugar.
+La música sigue la velocidad	A música segue a velocidade
+Si el juego va más rápido o más lento, la música también.	Se o jogo fica mais rápido ou mais lento, a música também.
+Música del juego	Música do jogo
+Apaga solo la música original: voces, efectos y escenarios siguen.	Desliga só a música original: vozes, efeitos e cenários continuam.
+Música personal	Música pessoal
+Tus canciones (MP3, FLAC o WAV), una tras otra y sin cortes.	Suas músicas (MP3, FLAC ou WAV), uma após a outra e sem cortes.
+Orden de tus canciones	Ordem das suas músicas
+En orden o al azar.	Em ordem ou aleatória.
+Volumen de tu música	Volume da sua música
+Solo el de tus canciones.	Só o das suas músicas.
+Idioma del juego	Idioma do jogo
+Entre los que trae tu disco y las traducciones instaladas.	Entre os que seu disco traz e as traduções instaladas.
+Preguntar el idioma al empezar	Perguntar o idioma ao iniciar
+Enseña la lista de idiomas cada vez que se abre el juego.	Mostra a lista de idiomas cada vez que o jogo é aberto.
+Letra de los menús	Fonte dos menus
+La original usa las imágenes del juego.	A original usa as imagens do jogo.
+Letra del combate	Fonte da luta
+Los anuncios y el texto del marcador.	Os anúncios e o texto do placar.
+Letra de los diálogos	Fonte dos diálogos
+Diálogos, subtítulos y textos corrientes.	Diálogos, legendas e textos comuns.
+Posición del marcador	Posição do placar
+Dónde van las barras de vida en una pantalla ancha.	Onde ficam as barras de vida em uma tela larga.
+Forma de los menús	Formato dos menus
+Cómo llenan los menús del juego una pantalla ancha.	Como os menus do jogo preenchem uma tela larga.
+Barras laterales	Barras laterais
+Qué se ve a los lados cuando la imagen es más estrecha que la ventana.	O que aparece nos lados quando a imagem é mais estreita que a janela.
+Choques: Cuadrado cuenta	Choques: Quadrado conta
+En un choque, cada pulsación de Cuadrado vale como una dirección. Vale en línea.	Em um choque, cada toque de Quadrado vale como uma direção. Vale online.
+Valor de cada pulsación	Valor de cada toque
+Cuánto vale una pulsación de Cuadrado.	Quanto vale um toque de Quadrado.
+Mando	Controle
+Qué mando usa este jugador.	Qual controle este jogador usa.
+Vibración	Vibração
+La vibración del juego en el mando de este jugador.	A vibração do jogo no controle deste jogador.
+Fuerza de la vibración	Força da vibração
+La de este mando.	A deste controle.
+Velocidad del juego	Velocidade do jogo
+Solo sin conexión. 100 % es la del juego; 114 %, la de competición.	Só offline. 100 % é a do jogo; 114 %, a de competição.
+Actualizaciones automáticas	Atualizações automáticas
+Al empezar descarga la versión nueva y pregunta antes de instalarla.	Ao iniciar, baixa a versão nova e pergunta antes de instalar.
+Saltar los logos	Pular os logos
+Desde el próximo arranque.	A partir da próxima vez que abrir.
+Saltar el vídeo inicial	Pular o vídeo inicial
+Saltar la página legal	Pular a página legal
+Ocultar el puntero al jugar	Ocultar o ponteiro ao jogar
+Sigue viéndose en esta ventana y en el chat.	Continua aparecendo nesta janela e no chat.
+Guardado rápido	Salvamento rápido
+Guarda y carga sin las páginas de la tarjeta de memoria.	Salva e carrega sem as páginas do cartão de memória.
+Estilo del menú	Estilo do menu
+Clásico, cósmico o piedra. Se aplica al momento.	Clássico, cósmico ou pedra. Vale na hora.
+Efectos del menú	Efeitos do menu
+Rayos, brillos, órbitas, emblemas y movimiento.	Raios, brilhos, órbitas, emblemas e movimento.
+Fondo animado	Fundo animado
+Las capas del espacio, el ki y los destellos.	As camadas do espaço, o ki e os brilhos.
+Sonidos del menú	Sons do menu
+Los sonidos al moverse, confirmar y volver. No tocan el combate.	Os sons ao mover, confirmar e voltar. Não mexem na luta.
+Volumen de los sonidos	Volume dos sons
+Solo los del menú.	Só os do menu.
+Cortar si hay desincronización	Encerrar se houver dessincronização
+Si los dos juegos dejan de coincidir, la partida termina. Si no, solo se avisa.	Se os dois jogos deixarem de coincidir, a partida termina. Se não, só há um aviso.
+Chat en línea	Chat online
+Tab abre una línea, Intro la envía y Esc la guarda.	Tab abre uma linha, Enter envia e Esc guarda.
+Tamaño del chat	Tamanho do chat
+Cuánto ocupa y cuántas líneas enseña.	Quanto espaço ocupa e quantas linhas mostra.
+Dragon Net Battle en el menú	Dragon Net Battle no menu
+Añade la entrada antigua al menú principal.	Adiciona a entrada antiga ao menu principal.
+Arreglo del Z Counter	Correção do Z Counter
+No pierde un contraataque válido cuando tu movimiento cambia la pose. Solo sin conexión.	Não perde um contra-ataque válido quando seu movimento muda a pose. Só offline.
+Arreglo del bombardeo	Correção do bombardeio
+No corta la cadena de ráfagas por un solo cuadro. Solo sin conexión.	Não corta a sequência de rajadas por um único quadro. Só offline.
+Suave	Suave
+Nítido (consola)	Nítido (console)
+El del sistema	O do sistema
+Todo	Tudo
+Poco	Pouco
+En los bordes	Nas bordas
+Bordes, barras largas	Bordas, barras longas
+En el centro (4:3)	No centro (4:3)
+Estirados	Esticados
+Panorámicos (beta)	Panorâmicos (beta)
+Negras	Pretas
+Con borde	Com borda
+Luchadores	Lutadores
+Pequeño	Pequeno
+Grande	Grande
+4:3 (original)	4:3 (original)
+Original	Original
+Ninguno	Nenhum
+Desbloquear todo...	Desbloquear tudo...
+Volver a 100 %	Voltar a 100 %
+Valores de fábrica	Valores de fábrica
+Jugador 1	Jogador 1
+Jugador 2	Jogador 2
+Abrir Dragon Net Battle	Abrir Dragon Net Battle
+Avanzado	Avançado
+Desbloquear	Desbloquear
+Cancelar	Cancelar
+Hecho.	Feito.
+Stick izquierdo	Analógico esquerdo
+Stick derecho	Analógico direito
+Gatillo izquierdo	Gatilho esquerdo
+Gatillo derecho	Gatilho direito
+arriba	cima
+abajo	baixo
+izquierda	esquerda
+derecha	direita
+sin mando	sem controle
+ pulsado	 pressionado
+Probar	Testar
+(este mando no tiene)	(este controle não tem)
+pulsa una tecla...	aperte uma tecla...
+pulsa un botón...	aperte um botão...
+Abrir esta ventana	Abrir esta janela
+Abrir el chat en línea	Abrir o chat online
+Pantalla dividida online	Tela dividida online
+(tecla ya usada por el juego)	(tecla já usada pelo jogo)
+Cruceta arriba	Direcional cima
+Cruceta abajo	Direcional baixo
+Cruceta izquierda	Direcional esquerda
+Cruceta derecha	Direcional direita
+X	X
+Círculo	Círculo
+Cuadrado	Quadrado
+Triángulo	Triângulo
+A / X	A / X
+B / Círculo	B / Círculo
+X / Cuadrado	X / Quadrado
+Y / Triángulo	Y / Triângulo
+L1 / LB	L1 / LB
+R1 / RB	R1 / RB
+Pulsar stick izquierdo	Apertar analógico esquerdo
+Pulsar stick derecho	Apertar analógico direito
+Stick izq. arriba	Analóg. esq. cima
+Stick izq. abajo	Analóg. esq. baixo
+Stick izq. izquierda	Analóg. esq. esquerda
+Stick izq. derecha	Analóg. esq. direita
+Stick der. arriba	Analóg. dir. cima
+Stick der. abajo	Analóg. dir. baixo
+Stick der. izquierda	Analóg. dir. esquerda
+Stick der. derecha	Analóg. dir. direita
+Sticks, gatillos y vibración	Analógicos, gatilhos e vibração
+Acción	Ação
+Teclado	Teclado
+Desbloquear todo: personajes, escenarios, música, objetos y el máximo de Zenni. Es una función que dejaron los creadores del juego.	Desbloquear tudo: personagens, cenários, músicas, itens e o máximo de Zenni. É uma função deixada pelos criadores do jogo.
+También vacía tu lista de récords, y queda para siempre la próxima vez que el juego guarde. Úsalo con tu partida ya cargada.	Também esvazia sua lista de recordes, e fica para sempre na próxima vez que o jogo salvar. Use com seu jogo salvo já carregado.
+Tu lista de récords se vaciará. No se puede deshacer cuando el juego guarde.	Sua lista de recordes será esvaziada. Não dá para desfazer depois que o jogo salvar.
+Arreglos de la comunidad a las mecánicas de combate. Cambian cómo se juega, así que vienen apagados. Valen desde el próximo combate y solo sin conexión.	Correções da comunidade para as mecânicas de luta. Mudam como se joga, por isso vêm desligadas. Valem a partir da próxima luta e só offline.
+Dragon Net Battle es la primera ventana en línea de este port. El menú online hace todo lo que hacía ella.	Dragon Net Battle é a primeira janela online deste port. O menu online faz tudo o que ela fazia.
+Elige una casilla y pulsa la tecla o el botón nuevo. Esc la deja igual, Supr la borra;	Escolha um campo e aperte a tecla ou o botão novo. Esc deixa igual, Del apaga;
+con mando, no pulses nada durante cinco segundos para dejarla.	com controle, não aperte nada por cinco segundos para deixar.
+30 (como la consola)	30 (como o console)
+FPS (imágenes por segundo)	FPS (imagens por segundo)
+El juego calcula los combates 30 veces por segundo. Con 60, 120 o 240 se dibujan imágenes\nintermedias: se ve más fluido, el combate y el online no cambian. Los menús van a 60.\nLa última imagen llega algo después: 17 ms a 60, 25 a 120, 29 a 240. F9 lo quita y lo pone.\nSi el PC no llega, se muestran menos imágenes; el juego no va más lento.	O jogo calcula as lutas 30 vezes por segundo. Com 60, 120 ou 240 são desenhadas imagens\nintermediárias: fica mais fluido, a luta e o online não mudam. Os menus rodam a 60.\nA última imagem chega um pouco depois: 17 ms a 60, 25 a 120, 29 a 240. F9 liga e desliga.\nSe o PC não aguentar, aparecem menos imagens; o jogo não fica mais lento.
+Tu pantalla es de %.0f Hz: no puede enseñar más (no estropea nada).	Sua tela é de %.0f Hz: não consegue mostrar mais (não estraga nada).
+Reinicia el juego para que 120 / 240 vayan estables (se dibujan en otro núcleo).	Reinicie o jogo para que 120 / 240 fiquem estáveis (são desenhados em outro núcleo).
+Resolución dinámica (mantener los FPS)	Resolução dinâmica (manter os FPS)
+No dibuja más del doble de las líneas que muestra la ventana: lo demás no se ve (1080p: hasta 5x,\n1440p: 7x, 4K: 8x). Y si aun así la tarjeta gráfica no llega a los FPS elegidos, baja la resolución\ninterna mientras haga falta. Nunca pasa de la elegida ni baja de 2x.	Não desenha mais que o dobro das linhas que a janela mostra: o resto não se vê (1080p: até 5x,\n1440p: 7x, 4K: 8x). E se mesmo assim a placa de vídeo não alcançar os FPS escolhidos, baixa a resolução\ninterna enquanto for preciso. Nunca passa da escolhida nem baixa de 2x.
+Ahora: %dx (elegida %dx)	Agora: %dx (escolhida %dx)
+No se encontró el mod de HUD (carpeta mods/modern_hud) o es de una versión anterior.	O mod de HUD (pasta mods/modern_hud) não foi encontrado ou é de uma versão anterior.
+Barra de vida	Barra de vida
+Sparking Zero: barras curvas con el retrato, ki en celdas y sus efectos: el destello y la explosión del golpe, la carga y el poder máximo. Original: la del juego.	Sparking Zero: barras curvas com o retrato, ki em células e seus efeitos: o brilho e a explosão do golpe, a carga e o poder máximo. Original: a do jogo.
+Barra de cambios	Barra de trocas
+Nueva: los retratos del equipo bajo la barra de vida, el que pelea resaltado, cada uno con su vida.	Nova: os retratos da equipe sob a barra de vida, quem está lutando em destaque, cada um com sua vida.
+Contadores de golpes	Contadores de golpes
+Sparking Zero: el número de golpes y el daño inclinados al lado de la pantalla del que golpea.	Sparking Zero: o número de golpes e o dano inclinados do lado da tela de quem está batendo.
+Mover y agrandar: en cualquier momento de la pelea, con el ratón. Arrastra la barra de vida o la de cambios de cada jugador (aparece una cuadrícula mientras la mueves); la rueda sobre ella la agranda o la achica. Se mueven con su animación y quedan guardadas.	Mover e aumentar: a qualquer momento da luta, com o mouse. Arraste a barra de vida ou a de trocas de cada jogador (aparece uma grade enquanto você move); a roda sobre ela aumenta ou diminui. Elas se movem com sua animação e ficam salvas.
+Posiciones de fábrica	Posições de fábrica
+Nueva (retratos)	Nova (retratos)
+Originales	Originais
+Contadores Sparking Zero	Contadores Sparking Zero
+Volver a cargar los scripts	Recarregar os scripts
+No hay mods.	Não há mods.
+Parado: %s	Parado: %s
+Mods de scripts: carpeta «%s», junto al juego. Cambian lo que se ve y la cámara, nunca el combate: valen en línea.	Mods de scripts: pasta «%s», ao lado do jogo. Mudam o que se vê e a câmera, nunca a luta: valem online.
+Menús	Menus
+Clásico	Clássico
+Estilo 1 (cósmico)	Estilo 1 (cósmico)
+Estilo 2 (piedra)	Estilo 2 (pedra)
+Clásico: los menús como los tiene el juego.\nDBZ: el menú online del Torneo Mundial, con Goku, Vegeta y todos los demás.\nDB GT: el menú online del desierto, con Super Baby 2 y su Ozaru\n(el menú principal, como en DBZ). Se aplica al momento.	Clássico: os menus como são no jogo.\nDBZ: o menu online do Torneio Mundial, com Goku, Vegeta e todos os outros.\nDB GT: o menu online do deserto, com Super Baby 2 e seu Oozaru\n(o menu principal, como no DBZ). Vale na hora.
+Alto	Alto
+Bajo	Baixo
+Desactivado	Desativado
+El rayo que cruza los botones, el brillo del elegido, el personaje y los efectos al pulsar.	O raio que cruza os botões, o brilho do escolhido, o personagem e os efeitos ao apertar.
+Las capas del espacio con parallax, el ki, las partículas y los destellos del fondo.	As camadas do espaço com parallax, o ki, as partículas e os brilhos do fundo.
+Sonidos nuevos al moverse, confirmar, volver, abrir y cerrar pantallas, el rayo y la partida\nencontrada. Desactivados: los del juego. No tocan la música ni el combate.	Sons novos ao mover, confirmar, voltar, abrir e fechar telas, o raio e a partida\nencontrada. Desativados: os do jogo. Não mexem na música nem na luta.
+Desactivada	Desativada
+Activada	Ativada
+Desactivada: la música del juego no suena (sus efectos, voces y escenarios sí).	Desativada: a música do jogo não toca (seus efeitos, vozes e cenários sim).
+Tus canciones (MP3, FLAC o WAV) de la carpeta elegida, una tras otra y sin cortes:\nen los menús, en los combates y al pasar de uno a otro. Su propio canal de sonido.	Suas músicas (MP3, FLAC ou WAV) da pasta escolhida, uma após a outra e sem cortes:\nnos menus, nas lutas e ao passar de um para o outro. Com seu próprio canal de som.
+Carpeta:	Pasta:
+(ninguna)	(nenhuma)
+Elegir carpeta...	Escolher pasta...
+En orden	Em ordem
+Aleatorio	Aleatória
+Orden	Ordem
+Volumen de los sonidos del menú	Volume dos sons do menu
+No hay canciones MP3, FLAC o WAV en esa carpeta.	Não há músicas MP3, FLAC ou WAV nessa pasta.
+Elige una carpeta con tus canciones.	Escolha uma pasta com suas músicas.
+Sonando (%d de %d): %s	Tocando (%d de %d): %s
+Vídeo	Vídeo
+Efectos	Efeitos
+Audio	Áudio
+Interfaz	Interface
+Controles	Controles
+HUDS	HUDS
+Otros	Outros
+Online	Online
+Mods	Mods
+Técnico	Técnico
+La ventana, la resolución, la forma de la imagen y el renderizador.	A janela, a resolução, o formato da imagem e o renderizador.
+Los efectos de la imagen: contorno, brillos, desenfoques y clima.	Os efeitos da imagem: contorno, brilhos, desfoques e clima.
+Los volúmenes del juego y tu propia música: una carpeta tuya, sin cortes.	Os volumes do jogo e sua própria música: uma pasta sua, sem cortes.
+El tamaño del menú, el idioma, las letras y los paneles de los lados.	O tamanho do menu, o idioma, as fontes e os painéis dos lados.
+Las teclas y los botones de cada jugador, y el mando.	As teclas e os botões de cada jogador, e o controle.
+La barra de vida, la de cambios y los contadores: original, Sparking Zero o ACT, y moverlos a tu gusto.	A barra de vida, a de trocas e os contadores: original, Sparking Zero ou ACT, e mover como quiser.
+Los menús, las partidas guardadas y el resto de opciones.	Os menus, os jogos salvos e as outras opções.
+Tu nombre, el retardo, el rollback y el puerto para jugar en línea.	Seu nome, o atraso, o rollback e a porta para jogar online.
+Los mods de scripts que tienes instalados.	Os mods de scripts que você tem instalados.
+Los arreglos de la comunidad a las mecánicas de combate.	As correções da comunidade para as mecânicas de luta.
+Ajustes	Ajustes
+En línea: el combate sigue	Online: a luta continua
+Budokai Tenkaichi 3 · PC	Budokai Tenkaichi 3 · PC
+Buscar una opción  (Ctrl + F)	Buscar uma opção  (Ctrl + F)
+Ninguna opción coincide.	Nenhuma opção corresponde.
+Sección	Seção
+Cruceta	Direcional
+Elegir y cambiar	Escolher e mudar
+Activar	Ativar
+Volver	Voltar
+Mantener: cerrar	Segurar: fechar
+Flechas	Setas
+Intro	Enter
+Buscar	Buscar
+Cerrar	Fechar
+%d fotograma	%d quadro
+%d fotogramas	%d quadros
+Conexión inestable: esperando al otro jugador... %u s (la partida sigue si vuelve antes de %u s)	Conexão instável: esperando o outro jogador... %u s (a partida continua se voltar antes de %u s)
+Ese jugador no existe.	Esse jogador não existe.
+Ya no sois amigos.	Vocês não são mais amigos.
+Ese mensaje no se puede enviar.	Essa mensagem não pode ser enviada.
+Hay demasiados amigos en la lista.	Há amigos demais na lista.
+Inicia sesión en tu cuenta.	Entre na sua conta.
+El servidor no respondió.	O servidor não respondeu.
+%s y tú ya sois amigos.	%s e você já são amigos.
+Solicitud enviada a %s.	Solicitação enviada para %s.
+Solicitud de %s rechazada.	Solicitação de %s recusada.
+%s ya no está en tu lista.	%s não está mais na sua lista.
+El Equipo Z se ha quedado sin jugadores.	A Equipe Z ficou sem jogadores.
+El Equipo Super se ha quedado sin jugadores.	A Equipe Super ficou sem jogadores.
+No todos los jugadores han podido conectar: vuelve a empezar la partida.	Nem todos os jogadores conseguiram se conectar: comece a partida de novo.
+El anfitrión no responde.	O anfitrião não responde.
+%s ha salido: %s lleva a su luchador.	%s saiu: %s usa o lutador dele.
+The two games no longer agree (desync): the match has ended.	Os dois jogos não coincidem mais (dessincronização): a partida terminou.
+The two games no longer agree (desync): your screen and the other player's may now show different fights.	Os dois jogos não coincidem mais (dessincronização): sua tela e a do outro jogador podem mostrar lutas diferentes.
+Back to the lobby.	De volta à sala.
+The other player left the match.	O outro jogador saiu da partida.
+The other player's game was closed: the match has ended.	O jogo do outro jogador foi fechado: a partida terminou.
+The other player's game lost contact with yours (a connection problem on one side or between you): the match has ended.	O jogo do outro jogador perdeu contato com o seu (um problema de conexão): a partida terminou.
+The connection to the other player was lost.	A conexão com o outro jogador foi perdida.
+The connection to the host was lost.	A conexão com o anfitrião foi perdida.
+The players' match has ended.	A partida dos jogadores terminou.
+Nobody answered in two minutes.	Ninguém respondeu em dois minutos.
+The other player's game is a different version.	O jogo do outro jogador é de outra versão.
+You closed the lobby.	Você fechou a sala.
+You left the lobby.	Você saiu da sala.
+Joining the match as a spectator...	Entrando na partida como espectador...
+Waiting for the match...	Esperando a partida...
+Salir del juego	Sair do jogo
+Tu música	Sua música
+Sonará: %s	Vai tocar: %s
+Al azar entre las mías	Aleatória entre as minhas
+Música para este combate	Música para esta luta
+%d canciones	%d músicas
+No hay canciones. Elige la carpeta donde tienes	Nenhuma música. Escolha a pasta onde você guarda
+tus MP3, FLAC o WAV.	seus MP3, FLAC ou WAV.
+Abrir	Abrir
+Elegir	Escolher
+Suena al pasar por ella	Toca ao passar por ela
+DB GT	DB GT
+Clásico, DBZ o DB GT. Se aplica al momento.	Clássico, DBZ ou DB GT. Vale na hora.
+Nuevo	Novo
+Menús de batalla	Menus de batalha
+Nuevo: el menú de pausa, el de fin de pelea y sus confirmaciones en una ventana con filas, iconos y animaciones (la lista de técnicas y los controles siguen como en el juego). Original: el del juego.	Novo: o menu de pausa, o de fim de luta e suas confirmações em uma janela com linhas, ícones e animações (a lista de técnicas e os controles continuam como no jogo). Original: o do jogo.
+Menú de selección de personajes	Menu de seleção de personagens
+Nueva selección de escenario	Nova seleção de cenário
+Nuevo: todos los luchadores en una cuadrícula con buscador, sagas, formas y los dos equipos a la vista, con 100 segundos para elegir. Original: el del juego. Cuenta desde la siguiente vez que se abre; en línea manda el anfitrión.	Novo: todos os lutadores em uma grade com busca, sagas, formas e as duas equipes à vista, com 100 segundos para escolher. Original: o do jogo. Vale a partir da próxima vez que abrir; online vale a escolha do anfitrião.
+Combates por equipos. Nuevo: los escenarios son portales con sus horas del día y los votos de los dos jugadores. Original: el del juego. En línea manda el anfitrión.	Lutas em equipe. Novo: os cenários são portais com seus horários do dia e os votos dos dois jogadores. Original: o do jogo. Online vale a escolha do anfitrião.
