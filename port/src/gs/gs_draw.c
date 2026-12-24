@@ -1757,6 +1757,7 @@ void GsGpu_Draw(int type, int ctx, const GsVertex *v) {
     }
     int battleText = !d.tex_is_target && sLast != NULL && sLast->tex == d.tex && sLast->battleText;
     int tbo = (prim >> 4) & 1 && ((t0 >> 20) & 0x3F) == TBO_PSM; /* a Tenkaichi Budokai Online picture */
+    int hudArt = tbo && (int)((t0 >> 37) & 0x3FFF) == TBO_BT_PROMPTS; /* (PAL port v56) a piece of the fight's HUD: placed as the HUD's own */
     if (type == 6 || fst) {
         d.sampler &= 7; /* 2D art: never the smaller copies of a replacement */
     }
@@ -1966,7 +1967,7 @@ void GsGpu_Draw(int type, int ctx, const GsVertex *v) {
        art and the old shot was drawn at three quarters of the width over the new one: seen by the user.) */
     if (Port_IsWide() && (!gPortMenuMode || ((gsAnchor == 9 || (gsAnchor >= 11 && gsAnchor <= 19) || gsAnchor == 21) && Port_MenusWide()) || (gsAnchor == 7 && Port_PageAspectMilli() > 1340) ||
                           (battleText && Port_PageAspectMilli() > 1340)) &&
-        !sWholeFrame && !d.tex_is_target && !tbo && (type == 6 || fst || battleText || gsAnchor == 8 || (gPortMenuMode && gsAnchor >= 9)) &&
+        !sWholeFrame && !d.tex_is_target && (!tbo || hudArt) && (type == 6 || fst || battleText || gsAnchor == 8 || (gPortMenuMode && gsAnchor >= 9)) &&
         gsTargets[d.target].fbp == (uint32_t)gGsMainFbp) {
         /* Widescreen. The 3D scene is projected for a 16:9 picture by the game itself; 2D art is laid out for
            4:3 and would come out a third too wide. Each 2D piece is narrowed to 3/4 about a fixed point:

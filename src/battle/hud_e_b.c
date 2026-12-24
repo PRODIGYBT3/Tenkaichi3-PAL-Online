@@ -70,6 +70,10 @@ extern HudERes *FontIcon_GetRes(void);
 extern HudPromptIconDef *FontIcon_GetDefs(void);
 extern void *memset(void *dst, s32 c, u32 n);
 
+#ifdef PORT
+#include "port_prompts.h" /* (PAL port v56) the prompts drawn anew */
+#endif
+
 /* Root node update: steps the slide once a frame (on the side 0 pass) and moves the part to (-256, 224) * slide. */
 void HudPrompt_UpdateRoot(HudENode *node) {
     if (!HUDP_PAUSED() && gHudPrompt->side == 0) {
@@ -595,6 +599,11 @@ INCLUDE_ASM("asm/nonmatchings/battle/hud_e_b", HudPrompt_UpdateCue);
 void HudPrompt_DrawButton(void) {
     HudESprite *icon;
 
+#ifdef PORT
+    if (Pn_DrawButton()) {
+        return;
+    }
+#endif
     HudPrompt_ClearIconMarks();
     HudSprite_Draw(&gHudPrompt->spr[0], gHudPrompt->res, 0);
     icon = &gHudPrompt->spr[1];
@@ -839,6 +848,14 @@ void HudPrompt_UpdateCommand(HudENode *node) {
 void HudPrompt_DrawCommand(void) {
     s32 i;
 
+#ifdef PORT
+#ifdef BT3_TESTING
+    Pn_TestAll();
+#endif
+    if (Pn_DrawCommand()) {
+        return;
+    }
+#endif
     for (i = 0; i < 4; i++) {
         HudESprite *spr = &gHudPrompt->spr[6 + i];
 
@@ -1094,6 +1111,11 @@ void HudPrompt_SlideIn(f32 seconds) {
 
 /* Takes the button prompt away: starts its fade-out (state 40) if it is on show. */
 void HudPrompt_ClearButton(s32 side) {
+#if defined(PORT) && defined(BT3_TESTING)
+    if (Pn_Test(side)) {
+        return;
+    }
+#endif
     if ((u32)(gHudPrompt->btnState[side] - 1) < 38) {
         gHudPrompt->btnState[side] = 40;
     }

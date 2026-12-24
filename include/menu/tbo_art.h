@@ -144,6 +144,7 @@
     X(TBO_RS_BAR, "rs_bar") \
     X(TBO_RS_THUMB, "rs_thumb") \
     X(TBO_RS_FRAME, "rs_frame") \
+    X(TBO_BT_PROMPTS, "bt_prompts")   /* (PAL port v56) the fight's button prompts, a sheet (src/battle/port_prompts.h) */ \
 
 
 #define TBO_ART_ENUM(id, name) id,

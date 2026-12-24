@@ -1443,6 +1443,8 @@ Use and finish	Usar e concluir
 TEAM	TIME
 Save	Salvar
 It has a fighter twice	Repete um lutador
+Version	Versão
+ · own build	 · edição própria
 ## es
 Resolución interna	Resolução interna
 La nitidez del juego. 1x es la de la PlayStation 2; más alta usa más memoria de vídeo.	A nitidez do jogo. 1x é a do PlayStation 2; mais alta usa mais memória de vídeo.
@@ -1786,6 +1788,8 @@ DB GT	DB GT
 Clásico, DBZ o DB GT. Se aplica al momento.	Clássico, DBZ ou DB GT. Vale na hora.
 Nuevo	Novo
 Menús de batalla	Menus de batalha
+Botones de combate	Botões de combate
+Nuevo: los avisos de la pelea (potenciar un poder, pulsar rápido, girar la palanca en un choque) con los botones de cristal de los menús. Original: los del juego. Solo cambia el dibujo.	Novo: os avisos da luta (potencializar um poder, apertar rápido, girar o analógico em um choque) com os botões de cristal dos menus. Original: os do jogo. Só muda o desenho.
 Nuevo: el menú de pausa, el de fin de pelea y sus confirmaciones en una ventana con filas, iconos y animaciones (la lista de técnicas y los controles siguen como en el juego). Original: el del juego.	Novo: o menu de pausa, o de fim de luta e suas confirmações em uma janela com linhas, ícones e animações (a lista de técnicas e os controles continuam como no jogo). Original: o do jogo.
 Menú de selección de personajes	Menu de seleção de personagens
 Nueva selección de escenario	Nova seleção de cenário

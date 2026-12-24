@@ -2518,6 +2518,14 @@ static ModsSetting *hud_setting(ModsInfo *m, const char *id) {
     }
     return NULL;
 }
+// (PAL port v56) the version this copy is, for the settings window: a release's number, or the one an own build goes with
+static const char *version_line(void) {
+    static char line[96];
+    bool own = strcmp(Update_Version(), "dev") == 0;
+    SDL_snprintf(line, sizeof(line), "%s %s%s", Port_L("Versi\xc3\xb3n", "Version"), own ? PORT_RELEASE_NAME : Update_Version(),
+                 own ? Port_L(" \xc2\xb7 edici\xc3\xb3n propia", " \xc2\xb7 own build") : "");
+    return line;
+}
 static void huds_tab(void) {
     bool es = Row::spanish();
     { // (PAL port v40) the battle's pause menu and the menu after a fight: the game's own or the new one (src/battle/hud_0_pz.h)
@@ -2529,6 +2537,13 @@ static void huds_tab(void) {
                                     "animaciones (la lista de t\xc3\xa9" "cnicas y los controles siguen como en el juego). Original: el del juego.")
                           : "New: the pause menu, the menu after a fight and their questions in a window with rows, icons and animations "
                             "(the skill list and the controls stay as in the game). Original: the game's own.");
+        // (v56) the fight's button prompts: the game's own or the new ones (src/battle/port_prompts.h)
+        v = Port_Setting("battle_prompts", 1) != 0;
+        if (Row::Combo(es ? Port_Pt("Botones de combate") : "Battle buttons", &v, es ? kEs : kEn, 2)) Port_SettingSave("battle_prompts", v);
+        Row::Tip("%s", es ? Port_Pt("Nuevo: los avisos de la pelea (potenciar un poder, pulsar r\xc3\xa1pido, girar la palanca en un choque) con los botones de "
+                                    "cristal de los men\xc3\xbas. Original: los del juego. Solo cambia el dibujo.")
+                          : "New: the fight's prompts (boosting a power, pressing quickly, turning the stick in a clash) with the menus' glass "
+                            "buttons. Original: the game's own. Only their look changes.");
         // (v46) the character select (src/menu/port_roster.c) and, moved here from Video, the stage select of the team battles
         v = Port_Setting("sel_roster", 1) != 0;
         if (Row::Combo(es ? Port_Pt("Men\xc3\xba de selecci\xc3\xb3n de personajes") : "Character select menu", &v, es ? kEs : kEn, 2)) { Port_SettingSave("sel_roster", v); Port_SettingsWrite(); }
@@ -3104,6 +3119,7 @@ static void skin_window(PortVideo &v, bool *openp) { // (menus v5: ui_rows.h, mo
         // the heading
         skin_text(dl, big, 70.0f * k, ImVec2(wx + 88.0f * k, wy + 34.0f * k + top * 0.5f), s2 ? IM_COL32(255, 150, 60, 255) : gold, Port_Pt("Ajustes"), s2);
         dl->AddText(ImGui::GetFont(), 18.0f * k, ImVec2(wx + 92.0f * k, wy + 108.0f * k + top * 0.5f), soft, Port_NetActive() ? Port_Pt("En l\xc3\xadnea: el combate sigue") : "Budokai Tenkaichi 3 \xc2\xb7 PC");
+        dl->AddText(ImGui::GetFont(), 21.0f * k, ImVec2(wx + 92.0f * k, wy + 131.0f * k + top * 0.5f), s2 ? IM_COL32(255, 192, 106, 255) : gold, version_line());
         float bodyX = wx + 372.0f * k, bodyW = leftW - 372.0f * k, py0 = wy + 176.0f * k + top * 0.4f, py1 = wy + wh - 112.0f * k;
         // the search
         ImGui::SetCursorScreenPos(ImVec2(bodyX, wy + 58.0f * k + top * 0.4f));
@@ -3316,6 +3332,13 @@ static void build(void) {
         if ((io.BackendFlags & ImGuiBackendFlags_HasGamepad) != 0) {
             ImGui::SameLine();
             ImGui::TextDisabled("D-pad: move   Cross / A: choose   Circle / B: back   L1 / R1: tab");
+        }
+        { // the version, at the right end of the line
+            const char *ver = version_line();
+            float at = ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize(ver).x;
+            ImGui::SameLine();
+            if (at > ImGui::GetCursorPosX()) ImGui::SetCursorPosX(at);
+            ImGui::TextDisabled("%s", ver);
         }
     }
     ImGui::End();

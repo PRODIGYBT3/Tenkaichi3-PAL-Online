@@ -24,6 +24,9 @@ The pictures of the Tenkaichi Budokai Online screens (this folder; `tbo/ui/` in 
 - **DB GT's character** (`s2_vegeta.png`, v37): Vegeta Super Saiyan 4 before the Earth, a picture supplied by the
   project's owner, its space background already taken out; used as it is.
 
+- **The fight's button prompts** (`bt_prompts.png`, v56): drawn by code for the port (`port/tbo/src/prompt_assets.html`): the
+  arrows, the pad's buttons, the hand, the rays and the stick, in the dark glass of the menus' buttons.
+
 - **The battle's menus** (`pz_frame.png`, `pz_row.png`, `pz_row_sel.png`, `pz_icons.png`, v40): made from pictures supplied by the
   project's owner (the window, the chosen row, the other rows): straightened, their words, title and another console's
   buttons taken out, the rows' icons cut out (`port/tbo/src/pause_assets.html`).

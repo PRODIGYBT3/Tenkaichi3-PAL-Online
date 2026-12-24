@@ -37,6 +37,7 @@ antiguos.
 - Salas con código, equipos, torneos, repeticiones, amigos y partida rápida.
 - **Clasificatorias** al mejor de tres con puntos (el servicio está en [`port/ranked`](port/ranked)).
 - Selección de personaje nueva, con buscador y **equipos guardados** (L3): hasta diez, con sus formas, trajes y objetos.
+- **Botones de combate nuevos**: los avisos para potenciar un poder, pulsar rápido y girar la palanca en los choques. Se pueden dejar los originales en F1 > HUDS.
 - Tu propia música y texturas de PCSX2 o Dolphin.
 
 Para jugar en línea, todos necesitan la misma versión.

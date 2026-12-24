@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent}svg{display:block}</style><body><script>
+// (PAL port v56) The fight's button prompts (src/battle/port_prompts.h), drawn by code: the arrows and the pad's buttons in
+// dark glass as the menus' (btn_*.png), waiting and pressed, the "+", the stick with its turning arrows, the hand, the rays
+// and the halo behind a button to press quickly, and the ring of a command that came out. One sheet, tbo/ui/bt_prompts.png,
+// 1536 x 960 (render_prompts.ps1), cells of 192:
+//   row 0  up, down, left, right, triangle, square, circle, cross      row 1  the same, pressed
+//   rows 2 and 3 (384 each)  halo | rays | turning arrows | stick's base, stick's cap / hand, plus      row 4  ring, disc (white)
+const COL = { tri: ["#35e0a6", "#b8ffe6", "#0b8f66"], cir: ["#ff5468", "#ffc2c9", "#b3122a"], cru: ["#5aa6ff", "#cfe4ff", "#1a55c4"], cua: ["#ee7ee0", "#ffd6fa", "#a8329c"], fle: ["#ffc53a", "#fff0b8", "#d17c00"] };
+const PATH = { tri: "M0,-25L24,17L-24,17Z", cir: "M21,0A21,21 0 1 1 -21,0A21,21 0 1 1 21,0Z", cru: "M-17,-17L17,17M17,-17L-17,17", cua: "M-18,-18H18V18H-18Z" };
+const ARR = "M0,-30L27,1L11,1L11,27L-11,27L-11,1L-27,1Z";
+const rims = Object.entries(COL).map(([n, c]) => `<linearGradient id="r_${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>`).join("");
+const DEFS = `<defs>${rims}
+<radialGradient id="aB" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#2b4f7d"/><stop offset=".6" stop-color="#12233f"/><stop offset="1" stop-color="#070e1c"/></radialGradient>
+<linearGradient id="gls" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient>
+<radialGradient id="halo"><stop offset="0" stop-color="#ffd978" stop-opacity=".95"/><stop offset=".55" stop-color="#ff8a1e" stop-opacity=".55"/><stop offset="1" stop-color="#ff5a00" stop-opacity="0"/></radialGradient>
+<filter id="gw" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="sh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".65"/></filter></defs>`;
+const g = (x, y, s, c, r = 0) => `<g transform="translate(${x},${y}) scale(${s}) rotate(${r})">${c}</g>`;
+function btn(k, d) {
+  const c = COL[k], p = PATH[k];
+  return `<circle r="48" fill="url(#r_${k})" filter="url(#sh)"/><circle r="41" fill="#050a14"/><circle r="39" fill="url(#aB)"/>` + (d ? `<circle r="39" fill="${c[0]}" opacity=".42"/>` : "") +
+    `<path d="${p}" fill="none" stroke="${c[0]}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" filter="url(#gw)"/><path d="${p}" fill="none" stroke="${d ? "#fff" : c[1]}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cy="-20" rx="27" ry="14" fill="url(#gls)"/>`;
+}
+function arrow(rot, d) {
+  const c = COL.fle;
+  return `<rect x="-46" y="-46" width="92" height="92" rx="26" fill="url(#r_fle)" filter="url(#sh)"/><rect x="-39" y="-39" width="78" height="78" rx="20" fill="url(#aB)"/>` + (d ? `<rect x="-39" y="-39" width="78" height="78" rx="20" fill="${c[0]}" opacity=".42"/>` : "") +
+    `<g transform="rotate(${rot})"><path d="${ARR}" fill="${d ? "#ffe08a" : c[0]}" stroke="${d ? "#fff" : c[1]}" stroke-width="3" stroke-linejoin="round" filter="url(#gw)"/></g><rect x="-30" y="-36" width="60" height="26" rx="13" fill="url(#gls)"/>`;
+}
+const plus = `<path d="M-16,0H16M0,-16V16" stroke="#000b" stroke-width="17" stroke-linecap="round"/><path d="M-16,0H16M0,-16V16" stroke="#fff" stroke-width="9" stroke-linecap="round"/>`;
+const hand = `<g filter="url(#sh)"><path d="M-28,-2V-24Q-28,-36 -16,-36H20Q34,-36 34,-22V4Q34,14 24,14H-9V46Q-9,54 -18.5,54Q-28,54 -28,46Z" fill="#eaf6ff" stroke="#2c7fc4" stroke-width="5" stroke-linejoin="round"/><path d="M-9,14V0M6,14V0M20,14V0" stroke="#2c7fc4" stroke-width="4" stroke-linecap="round"/><rect x="-22" y="-52" width="50" height="14" rx="5" fill="#2c7fc4" stroke="#eaf6ff" stroke-width="3"/></g>`;
+let rays = "";
+for (let i = 0; i < 12; i++) rays += `<path d="M-5,-60L0,${-(i % 2 ? 90 : 112)}L5,-60Z" fill="#fff3c0" stroke="#ff9d2a" stroke-width="2" transform="rotate(${i * 30})"/>`;
+rays += `<circle r="60" fill="none" stroke="#ffb63d" stroke-width="5" filter="url(#gw)"/>`;
+const arc = (w, col, s, ex) => `<g ${ex}><path d="M76,0A76,76 0 0 1 38,65.8" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" transform="rotate(20)"/><path d="M0,-15L24,0L0,15Z" transform="rotate(20) translate(38,65.8) rotate(150) scale(${s})" fill="${col}"/></g>`;
+let turn = "";
+for (const o of [0, 120, 240]) turn += `<g transform="rotate(${o})">${arc(19, "#0a0f1c", 1.4, "")}${arc(11, "#4fc3ff", 1.05, 'filter="url(#gw)"')}</g>`;
+const base = `<circle r="50" fill="url(#r_cru)" filter="url(#sh)"/><circle r="44" fill="#050a14"/><circle r="33" fill="#0a1426"/>`;
+const cap = `<circle r="29" fill="url(#aB)" stroke="#8fd6ff" stroke-width="4"/><circle r="18" fill="none" stroke="#4fc3ff" stroke-width="3" opacity=".8"/><ellipse cy="-12" rx="17" ry="9" fill="url(#gls)"/>`;
+// a small cell is 128 units wide (1.5 pixels a unit), a big one 256
+const small = (c, r, what) => g(c * 192 + 96, r * 192 + 96, 1.5, what);
+const big = (c, what) => g(c * 384 + 192, 384 + 192, 1.5, what);
+let s = "";
+for (const d of [0, 1]) {
+  [0, 180, 270, 90].forEach((rot, i) => s += small(i, d, arrow(rot, d)));
+  ["tri", "cua", "cir", "cru"].forEach((k, i) => s += small(4 + i, d, btn(k, d)));
+}
+s += big(0, `<circle r="122" fill="url(#halo)"/>`) + big(1, rays) + big(2, turn);
+s += small(6, 2, base) + small(7, 2, cap) + small(6, 3, hand) + small(7, 3, plus);
+s += small(0, 4, `<circle r="54" fill="none" stroke="#fff" stroke-width="7"/>`) + small(1, 4, `<circle r="54" fill="#fff"/>`);
+document.body.innerHTML = `<svg width="1536" height="960">${DEFS}${s}</svg>`;
+</script>

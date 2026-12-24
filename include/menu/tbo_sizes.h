@@ -142,6 +142,7 @@ static const u16 sTboSize[TBO_ART_COUNT][3] = {
     {19, 224, 0}, /* rs_bar */
     {8, 71, 0}, /* rs_thumb */
     {904, 756, 0}, /* rs_frame */
+    {1536, 960, 0}, /* bt_prompts */
 };
 
 #endif

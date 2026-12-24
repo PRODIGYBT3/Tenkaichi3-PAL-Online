@@ -243,6 +243,22 @@ int Port_UiMs(void) {
     return (int)SDL_GetTicks();
 }
 
+/* (PAL port v56) The same clock for the fight's button prompts (src/battle/port_prompts.h), which stands still while the
+   fight is paused, as the game's own animations. */
+int Port_PromptMs(int paused) {
+    static int off, held = -1;
+    int now = (int)SDL_GetTicks();
+    if (paused) {
+        if (held < 0) held = now - off;
+        return held;
+    }
+    if (held >= 0) {
+        off = now - held;
+        held = -1;
+    }
+    return now - off;
+}
+
 /* A name the online screens refuse (a short list of offensive words, Spanish and English, looked for inside the
    name without case and with the usual stand-ins 4 -> a, 3 -> e, 1 -> i, 0 -> o, 5 -> s): 1 refused. Only this computer's
    own name is checked; it is no moderation of anyone else's. */
