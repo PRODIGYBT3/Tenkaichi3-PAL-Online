@@ -56,7 +56,6 @@ El código del port está bajo la [GNU AGPL, versión 3](LICENSE); el anterior a
 viene de la descompilación y pertenece a los dueños del juego.
 
 - El port: **z3xox** y sus colaboradores.
-- El actualizador: basado en el de **JosephLlacchua**.
 - El renderizador OpenGL y los escenarios y canciones añadidos: **RexxColder**.
 - Las imágenes: sus autores están en [`port/tbo/ui/CREDITS.md`](port/tbo/ui/CREDITS.md).
 
