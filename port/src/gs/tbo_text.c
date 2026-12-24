@@ -124,12 +124,14 @@ const char *Port_Pt(const char *text) {
 }
 const char *Port_OnlineEs(const char *text) {
     static int built;
+    static SDL_SpinLock lock; /* (v57: the window's thread asks too, for its notices) */
     unsigned h;
     if (Port_MenuLang() == 2) {
         const char *t = pt_find(0, text);
         return t != NULL ? t : pt_find(1, text);
     }
     if (text == NULL || text[0] == '\0' || Port_Setting("net_menu_lang", 0) != 0) return NULL;
+    SDL_LockSpinlock(&lock);
     if (!built) {
         int i;
         for (i = 0; i < ONLINE_ES_COUNT; i++) {
@@ -139,6 +141,7 @@ const char *Port_OnlineEs(const char *text) {
         }
         built = 1;
     }
+    SDL_UnlockSpinlock(&lock);
     for (h = es_hash(text) % ONLINE_ES_HASH; sEsHash[h] != 0; h = (h + 1) % ONLINE_ES_HASH) {
         if (strcmp(kOnlineEs[sEsHash[h] - 1][0], text) == 0) return kOnlineEs[sEsHash[h] - 1][1];
     }

@@ -6,7 +6,7 @@
 #define PORT_RELEASE 139
 /* The public release this source goes with, shown in the settings window by a build without a number of its own ("dev").
    Raised by hand with each release. */
-#define PORT_RELEASE_NAME "0.56.0"
+#define PORT_RELEASE_NAME "0.56.1"
 /* (The full number of a release, 0.1.38.9, is PORT_VERSION: generated from the release's tag by port/tools/undefined.py
    into port_version.h; a local build is "dev".)
    Where releases are published: the game asks GitHub for the newest one once per start and can install it

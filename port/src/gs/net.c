@@ -116,6 +116,7 @@ extern void Port_UiBanner(const char *text, int ms); /* ui.cpp: a line in the mi
 extern void Gs_HoldFrame(void);                      /* gs_draw.c: the last picture again, with that line on it */
 extern const char *MenuTranslation_PortText(const char *id);
 extern const char *Port_L(const char *es, const char *en);
+int Port_NetRanked(void);
 extern const char *Port_Pt(const char *text); /* tbo_text.c: in Portuguese while that is the menu's language */
 static void session_hold(void);
 
@@ -475,6 +476,18 @@ static int sAdaptOn, sDelayBase, sTheirDelay = -1, sAdaptDown, sAdaptLog, sTheir
    one who joined follows the host (its packets say whether it adapts: bit 7 of the count). */
 static int adapt_here(void) {
     return sAdaptOn && sRollMax > 0 && !sDelayFixedHere && (sMode == 1 ? sAutoDelay : sTheirAdapts);
+}
+/* (v56.1) A ranked match on a line of up to 70 ms, as the players read it, begins without input delay, as they choose by
+   hand in a lobby (what is measured while setting up reads some 10 ms over what the match shows: hence 80), and stays
+   there: a picture that stood still for a moment, or a machine that is behind and so answers late, on either side, raised
+   the delay before, up to 6, with nothing wrong with the line. The rollback (8 blanks) covers it alone up to about 150 ms
+   there and back; a line that is worse than that for four seconds is adapted to as any other. */
+#define RANKED_ZERO_MS 80
+#define RANKED_ZERO_KEEP_MS 150
+#define RANKED_ZERO_BAD 240
+static int sZeroBad; /* live blanks in a row with the ping over RANKED_ZERO_KEEP_MS */
+static int zero_kept(void) {
+    return (sRules & RULE_RANKED) != 0 && sDelayBase == 0 && sZeroBad < RANKED_ZERO_BAD;
 }
 static int32_t sAdWinMax, sAdLongMax;
 static unsigned sAdWinTicks, sAdLongTicks, sAdLastChange, sAdRaises, sAdLowers;
@@ -1063,6 +1076,8 @@ static void wait_end(WaitMark w, unsigned tick) {
 enum { T_ARRIVED = 11 };
 enum { T_LOBBY_INVITE = 40, LOBBY_CAP = 0x4C4F4231 }; /* (net_lobby.c) */
 static uint32_t sMyArrival, sTheirArrival; /* (0: not yet) */
+static int sTheirOk;  /* (v57) a ranked match: the other copy says the service let it go on (T_ARRIVED with 2 behind the blank) */
+static int sPongs;    /* (v57) answers to this copy's pings so far */
 static int sMet;
 static char sBannerSaid[NAME_LEN + 8]; /* what session_banner last put up (empty: nothing yet in this session) */
 
@@ -1076,7 +1091,9 @@ static void send_inputs(void) {
     memcpy(pkt + 4, &type, 4);
     memcpy(pkt + 8, &base, 4);
     {   /* the count, and this copy's input delay in bits 8..14 with flag bit 15 (see sAdaptOn) */
-        uint32_t c = n | (adapt_here() ? 0x80u : 0u) | (uint32_t)(sDelay & 0x7F) << 8 | 0x8000u;
+        /* (while a ranked match is kept without delay the joining copy is told not to adapt either, unless it has some to
+           give back: one of an older release would raise its own) */
+        uint32_t c = n | (adapt_here() && !(zero_kept() && sTheirDelay <= 0) ? 0x80u : 0u) | (uint32_t)(sDelay & 0x7F) << 8 | 0x8000u;
         memcpy(pkt + 12, &c, 4);
     }
     sMyAhead = ahead;
@@ -1945,6 +1962,7 @@ static int receive(void) {
             int rtt;
             memcpy(&ts, pkt + 8, 4);
             rtt = (int)(now_ms() - ts);
+            sPongs++;
             if (rtt >= 0 && rtt < 5000 && (sSetupRtt < 0 || rtt < sSetupRtt)) {
                 sSetupRtt = rtt;
             }
@@ -2067,6 +2085,7 @@ static int receive(void) {
             uint32_t v[2];
             memcpy(v, pkt + 8, 8);
             sTheirArrival = v[0];
+            sTheirOk |= v[1] == 2;
             if (v[1] == 0 && sMyArrival != 0) {
                 uint32_t answer[4] = {MAGIC, T_ARRIVED, sMyArrival, 1};
                 send_to_peer(answer, (int)sizeof(answer));
@@ -2163,6 +2182,30 @@ void Port_TestSlow(int what, int amount) {
 static int sSession; /* a session started from Dragon Net Battle (below), not a plain connected run */
 static int sArrived; /* its start-up has reached the character select */
 static uint32_t sStartedMs; /* when the two were connected (for the log) */
+
+/* (v57) A session's start stands still while the other game says nothing. From the third second the screen says so, and
+   when the wait ends: a picture that stood for a minute (two, at the connection) looked like a freeze. `quiet`: for how
+   long nothing has come, `most`: when it is over, ns. */
+static void quiet_hold(uint64_t quiet, uint64_t most) {
+    static int shown;
+    char line[200];
+    if (!sSession) {
+        return;
+    }
+    if (quiet < 3000000000ull) {
+        if (shown) { /* (it is back: the start's own line again) */
+            shown = 0;
+            sBannerSaid[0] = '\0';
+        }
+        session_hold();
+        return;
+    }
+    shown = 1;
+    snprintf(line, sizeof(line), Port_L("El otro juego no responde: %u s (a los %u s se cancela)", "The other game does not answer: %u s (called off at %u s)"),
+             (unsigned)(quiet / 1000000000ull), (unsigned)(most / 1000000000ull));
+    Port_UiBanner(line, 0);
+    Gs_HoldFrame();
+}
 
 /* Before connecting: this game's gameplay fingerprint must be known (it is sent with the greetings, and a copy
    that connected without one was let in unchecked). With its cache it is a matter of seconds after the start;
@@ -2478,7 +2521,7 @@ static void net_start(int role, const char *host, const char *join) {
         if (sBalanceAt > 64) { sBalanceAt = 64; }
     }
     sTheirDelay = -1;
-    sAdaptDown = sAdaptLog = sTheirAdapts = sDelayFixedHere = 0;
+    sAdaptDown = sAdaptLog = sTheirAdapts = sDelayFixedHere = sZeroBad = 0;
     sSplitWant = 0; /* (a new connection: the own view) */
     sSplitOn = 0;
     {   /* (v29.5) the player's choice in the online menu's Options, for every fight of this session (split_latch) */
@@ -2568,6 +2611,9 @@ static void net_start(int role, const char *host, const char *join) {
         }
     }
     t0 = SDL_GetTicksNS();
+    /* (v57) Two games that have already met in the menus answer each other here within a second: 25 s of silence is a line
+       that is gone (it was two minutes with the picture still). A lobby's owner gives its players 40 s. */
+    uint64_t giveUp = !sSession || !Port_SessionCan() ? 120000000000ull : Lobby_Active() ? 45000000000ull : 25000000000ull;
     while (!sConnected) {
         uint64_t now = SDL_GetTicksNS();
         if (sMode == 1 && sCodePunchSet && now - last > 100000000ull) {
@@ -2620,7 +2666,7 @@ static void net_start(int role, const char *host, const char *join) {
             last = now;
         }
         receive();
-        session_hold();
+        quiet_hold(now - t0, giveUp);
         if (sGone >= 3 && sSession) {
             gone(0); /* (a lobby's match that ended before it began: back to the lobby) */
         }
@@ -2633,10 +2679,10 @@ static void net_start(int role, const char *host, const char *join) {
             exit(2);
         }
         SDL_Delay(2);
-        if (now - t0 > 120000000000ull) {
-            fprintf(stderr, "bt3: net: nobody answered in two minutes\n");
+        if (now - t0 > giveUp) {
+            fprintf(stderr, "bt3: net: nobody answered in %u seconds\n", (unsigned)(giveUp / 1000000000ull));
             if (sSession) {
-                Port_UiNotice("Nobody answered in two minutes.");
+                Port_UiNotice("The other player's game did not answer.");
                 Port_NetLeave();
             }
             exit(2);
@@ -2667,7 +2713,7 @@ static void net_start(int role, const char *host, const char *join) {
             SDL_Delay(1);
         }
         if (sAutoDelay) {
-            sDelay = auto_delay(sSetupRtt);
+            sDelay = (sRules & RULE_RANKED) != 0 && sSetupRtt >= 0 && sSetupRtt <= RANKED_ZERO_MS ? 0 : auto_delay(sSetupRtt);
         }
         fprintf(stderr, "bt3: net: round trip %d ms%s\n", sSetupRtt, sAutoDelay ? " (the input delay is chosen from it)" : "");
         start = SDL_GetTicksNS();
@@ -3016,13 +3062,14 @@ static void sample_local(unsigned tick) {
 /* The adaptive delay's look at the other copy's guessing (each live blank of a rollback match, see sAdaptOn). */
 static void adapt_tick(unsigned tick) {
     int32_t their = sTheirAhead;
+    sZeroBad = sPingMs <= RANKED_ZERO_KEEP_MS ? 0 : sZeroBad < RANKED_ZERO_BAD ? sZeroBad + 1 : sZeroBad;
     if (!adapt_here() || sTheirDelay < 0) {
         return;
     }
     sAdWinMax = their > sAdWinMax ? their : sAdWinMax;
     sAdLongMax = their > sAdLongMax ? their : sAdLongMax;
     if (++sAdWinTicks >= 30) { /* half a second: raise? */
-        if (sAdWinMax >= sRollMax - 1 && sDelay < 6 && tick - sAdLastChange >= 60 && !sAdaptDown) {
+        if (sAdWinMax >= sRollMax - 1 && sDelay < 6 && tick - sAdLastChange >= 60 && !sAdaptDown && !zero_kept()) {
             sDelay++;
             sAdRaises++;
             sAdLastChange = tick;
@@ -3426,10 +3473,76 @@ static void warp_tick(unsigned tick) {
     gPortResim = 1;
 }
 
+/* (v57) A ranked match, both copies at the character select and nothing of it shown yet: the line between the two is
+   measured (a dozen round trips, the smallest counts) and the service says whether the match goes on. It used to be asked
+   with the character select on the screen, which was then taken away with no reason given. Then the other copy's word that
+   it may go on too is waited for, two seconds at most: one of an older release says nothing and just plays, its input tells. */
+static void ranked_meet(unsigned tick) {
+    uint64_t t0 = SDL_GetTicksNS(), heard = t0, last = 0, okAt = 0, askedAt = 0;
+    uint32_t have = (uint32_t)tick + (uint32_t)sDelay; /* (what the start-up itself filled in, warp_tick) */
+    char line[160];
+
+    sPongs = 0;
+    snprintf(line, sizeof(line), Port_L("Comprobando la conexi\xc3\xb3n con \xc2\xab%s\xc2\xbb...", "Checking the line to \"%s\"..."), sNames[!sMe]);
+    for (;;) {
+        uint64_t now = SDL_GetTicksNS();
+        int go;
+        if (last == 0 || now - last > 40000000ull) {
+            uint32_t ping[3] = {MAGIC, T_PING, now_ms()}, word[4] = {MAGIC, T_ARRIVED, tick, 2};
+            send_to_peer(ping, (int)sizeof(ping));
+            if (okAt != 0) {
+                send_to_peer(word, (int)sizeof(word));
+            }
+            last = now;
+        }
+        if (receive()) {
+            heard = SDL_GetTicksNS();
+        } else {
+            SDL_DelayNS(200000);
+        }
+        if (sGone == 1 && !sTheirOk) {
+            ended(Port_L("La partida no lleg\xc3\xb3 a empezar: no cuenta para nadie.", "The match did not begin: it counts for nobody."), tick);
+        }
+        if (sGone) {
+            gone(tick);
+        }
+        now = SDL_GetTicksNS();
+        if (now - heard > QUIET_NS) {
+            gone_quiet(tick);
+        }
+        /* (a high ping is given three seconds to come down: a few packets that came late are not a bad line) */
+        go = Ranked_Meet(askedAt == 0 && sSetupRtt >= 0 && ((sPongs >= 12 && sSetupRtt <= 150) || now - t0 > 3000000000ull) ? sSetupRtt : -1);
+        if (askedAt == 0 && go != 0) {
+            askedAt = now;
+        }
+        if (go == 2 && okAt == 0) { /* (the other copy is told at once, and more than once: this one may go on right away) */
+            uint32_t word[4] = {MAGIC, T_ARRIVED, tick, 2};
+            int k;
+            for (k = 0; k < 3; k++) {
+                send_to_peer(word, (int)sizeof(word));
+            }
+            okAt = now;
+        }
+        if (go == 3 || (okAt != 0 && (sTheirOk || sHave[!sMe] > have || now - okAt > 2000000000ull)) ||
+            (askedAt != 0 && okAt == 0 && now - askedAt > 8000000000ull)) { /* (no word from the service: it is asked on meanwhile, net_ranked.c) */
+            break;
+        }
+        if (now - heard > 3000000000ull) {
+            quiet_hold(now - heard, QUIET_NS);
+        } else {
+            Port_UiBanner(line, 0);
+            Gs_HoldFrame();
+        }
+    }
+    sBannerSaid[0] = '\0';
+    fprintf(stderr, "bt3: net: ranked: the line was checked in %u ms: ping %d ms\n", (unsigned)((SDL_GetTicksNS() - t0) / 1000000ull), sSetupRtt);
+}
+
 /* The first blank after the start-up: waits for the other copy to have arrived too (a slower machine may take a
-   while: a minute is allowed), and both must have arrived at the same blank, or the two games are not the same. */
+   while: a minute is allowed, v57: 20 s without a word from it), and both must have arrived at the same blank, or the
+   two games are not the same. */
 static void meet(unsigned tick) {
-    uint64_t t0 = SDL_GetTicksNS(), last = 0;
+    uint64_t t0 = SDL_GetTicksNS(), last = 0, heard = t0;
 
     sMet = 1;
     sMyArrival = tick;
@@ -3443,17 +3556,23 @@ static void meet(unsigned tick) {
         if (sTheirArrival != 0) {
             break;
         }
-        if (!receive()) {
+        if (receive()) {
+            heard = SDL_GetTicksNS();
+        } else {
             SDL_DelayNS(200000);
         }
         if (sGone) {
             gone(tick);
         }
-        if (now - t0 > 60000000000ull) {
+        now = SDL_GetTicksNS();
+        if (now - t0 > 60000000000ull || now - heard > QUIET_NS) {
             gone_quiet(tick);
         }
-        session_hold();
+        quiet_hold(now - heard, QUIET_NS);
     } while (sTheirArrival == 0);
+    if (sTheirArrival == tick && Port_NetRanked() && !sReplay) {
+        ranked_meet(tick);
+    }
     session_banner();
     Port_UiBanner(NULL, 2500); /* (the line stays a little over the character select, without the dimming) */
     fprintf(stderr, "bt3: net: both at the character select (blank %u), %u ms after connecting\n", tick, (unsigned)(now_ms() - sStartedMs));
@@ -4216,6 +4335,7 @@ void Port_NetSessionBegin(int role, const char *address, int port) {
     sGoPending = 0;
     sArrived = 0;
     sMyArrival = sTheirArrival = 0;
+    sTheirOk = 0;
     sMet = 0;
     sBannerSaid[0] = 0;
     net_start(role, role == 1 ? host : NULL, role >= 2 ? join : NULL);
@@ -4275,6 +4395,7 @@ int Port_NetOtherLeft(void) {
 void Port_NetLeave(void) {
     fprintf(stderr, "bt3: net: the session has ended\n");
     wait_unhold(); /* (v35.2: the "unstable connection" line and its dimming went on over the menus after a match ended while waiting) */
+    Port_UiBanner(NULL, 0); /* (v57: and so did the start's, "Your rival is here!", after a session that ended before its first picture) */
     replay_make();
     sReplay = 0;
     sRankedNext = 0;

@@ -50,6 +50,10 @@ typedef struct PortRankedView {
     /* (v54) the best points ever, the season and the seconds left of it; the rival's points; the two games said different
        things: the keeper of the service decides, no points until then */
     int peak, season, seasonLeft, rivalMmr, resReview;
+    /* (v57) why the last match was called off before it began, while the search goes on by itself: "ping", "line" (the two
+       could not reach each other), "rival", "" none; with whom, and the ping (0 not known) */
+    char off[8], offRival[24];
+    int offPing;
 } PortRankedView;
 typedef struct PortRankedRow {
     char name[24];
@@ -79,6 +83,8 @@ int Port_RankedLogged(void);  /* (menus v10) a ranked session on this PC: the pr
 
 /* for net.c */
 void Ranked_Tick(void);                                  /* once a blank, outside the re-runs */
+int Ranked_Meet(int ping);                               /* (v57) both arrived; ping >= 0: the service is asked with it. 0 nothing asked yet,
+                                                            1 waiting for the answer, 2 the match goes on, 3 no ranked match */
 void Ranked_SessionLeaving(int gone, int byeWhy, int apart);
 void Ranked_AtExit(void);
 #endif

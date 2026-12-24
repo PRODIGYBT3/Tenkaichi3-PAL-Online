@@ -127,6 +127,7 @@ extern "C" void GsDraw_DynScaleSet(int on);
 extern "C" int gsScale;                 // gs_draw.c: the scale being drawn at now
 volatile int gPortSpecMenuAsk;
 extern "C" void Port_UiNotice(const char *text);
+extern "C" const char *Port_OnlineEs(const char *text); // tbo_text.c: a line of the online screens in the menu's language, NULL without one
 static void spec_view_next(void);               // watching a match: the next view (player 1, player 2, both)
 void ModsUi_Tab(void);                          // gs/mods_ui.cpp: the settings window's Mods tab
 void ModsUi_Draw(void);                         // ... the script mods' shapes over the picture
@@ -3381,7 +3382,8 @@ static void set_notice(const char *text, Uint64 ms) { // (from this thread: show
 }
 
 extern "C" void Port_UiNotice(const char *text) {
-    SDL_strlcpy(sNotice, text != NULL ? Port_Pt(text) : "", sizeof(sNotice));
+    const char *own = text != NULL ? Port_OnlineEs(text) : NULL; // (v57: written in English by the network code, in the menu's language here)
+    SDL_strlcpy(sNotice, own != NULL ? own : text != NULL ? text : "", sizeof(sNotice));
     sNoticeNew = 1;
 }
 
@@ -3392,7 +3394,8 @@ static char sBanner[256];
 static Uint64 sBannerUntil; // 0: while the game waits
 extern "C" void Port_UiBanner(const char *text, int ms) {
     if (text != NULL) {
-        SDL_strlcpy(sBanner, Port_Pt(text), sizeof(sBanner));
+        const char *own = Port_OnlineEs(text);
+        SDL_strlcpy(sBanner, own != NULL ? own : text, sizeof(sBanner));
     }
     if (text == NULL && ms <= 0) {
         sBanner[0] = '\0';

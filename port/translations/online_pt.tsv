@@ -1445,6 +1445,47 @@ Save	Salvar
 It has a fighter twice	Repete um lutador
 Version	Versão
  · own build	 · edição própria
+The owner's game could not be reached: the routers allow no direct connection, their firewall blocks the game, or the lobby is gone. Let another player open it, or change network.	Não foi possível chegar ao jogo do dono: os roteadores não permitem a conexão direta, o firewall dele bloqueia o jogo ou a sala já fechou. Peça a outro jogador para criá-la ou mude de rede.
+The other player's game did not answer.	O jogo do outro jogador não respondeu.
+The other game does not answer: %u s (called off at %u s)	O outro jogo não responde: %u s (cancelado aos %u s)
+Checking the line to "%s"...	Verificando a conexão com "%s"...
+The match did not begin: it counts for nobody.	A partida não chegou a começar: não conta para ninguém.
+The ping to "%s" is too high (%d ms): searching for another rival.	Ping alto demais com "%s" (%d ms): procurando outro rival.
+The ping to %s is too high: %d ms	Ping alto demais com %s: %d ms
+The ping to %s is too high	Ping alto demais com %s
+Could not connect to %s	Não foi possível conectar com %s
+The match with %s was called off	A partida com %s foi cancelada
+It counts for nobody. Searching for another rival.	Não conta para ninguém. Procurando outro rival.
+Linking the two games: %d s	Conectando os dois jogos: %d s
+It is taking long: after 25 s another rival is searched for.	Está demorando: se não der em 25 s, outro rival é procurado.
+The match has ended.	A partida terminou.
+The host's match did not begin in two minutes.	A partida do anfitrião não começou em dois minutos.
+The host's match has not begun yet. Waiting for it...	A partida do anfitrião ainda não começou. Aguardando...
+Checking your game data...	Verificando os dados do seu jogo...
+The other player's game did not say which game data it has (release 0.1.37, or it was still checking its data): both need 0.1.38 or newer.	O jogo do outro jogador não informou quais dados tem: os dois precisam da mesma versão, a mais recente.
+Spectating: this screen no longer shows the players' fight (desync). Following the match again from the start...	Espectador: esta tela não coincide mais com a luta. Acompanhando de novo desde o início...
+Spectating: this screen no longer shows the players' fight (desync). The players' match is not affected.	Espectador: esta tela não coincide mais com a luta. A partida dos jogadores não é afetada.
+Tenkaichi Budokai Online: your opponent is here! The match begins.	Seu rival chegou! A luta começa.
+Tenkaichi Budokai Online: the room was closed.	A sala foi fechada.
+This computer's clock is wrong: set its date and time, then try again.	O relógio deste PC está errado: ajuste a data e a hora e tente de novo.
+This computer's address could not be found (no network?).	Não foi possível encontrar o endereço deste PC (sem internet?).
+Quick match needs an official release of the game.	A busca rápida precisa de uma versão oficial do jogo.
+Too many searches from this address; try again in a few minutes.	Buscas demais desta conexão: tente em alguns minutos.
+The matchmaking service does not know quick match yet.	O servidor ainda não aceita a busca rápida.
+The matchmaking service gave no answer.	O servidor de salas não respondeu.
+The matchmaking service does not take lobbies yet. A lobby by address (a port) still works.	O servidor ainda não aceita salas. Uma sala por endereço (uma porta) funciona.
+Room codes need an official release of the game. Playing by address still works.	Os códigos de sala precisam de uma versão oficial do jogo. Jogar por endereço funciona.
+Room codes need an official release of the game. Watching by address still works.	Os códigos de sala precisam de uma versão oficial do jogo. Assistir por endereço funciona.
+Too many rooms from this address; try again in a few minutes.	Salas demais desta conexão: tente em alguns minutos.
+The matchmaking service gave no room.	O servidor não forneceu nenhuma sala.
+Nobody joined: the room code has run out. Host again for a new one.	Ninguém entrou e o código expirou. Crie a sala de novo.
+The matchmaking service does not take spectators yet. Watching by address still works.	O servidor ainda não aceita espectadores. Assistir por endereço funciona.
+The host's game is a different version: both players need the same release.	O jogo do anfitrião é de outra versão: os dois precisam da mesma.
+Someone has already joined that room.	Alguém já entrou nessa sala.
+No room with that code (codes last ten minutes).	Não há sala com esse código (duram dez minutos).
+Too many wrong codes from this address, or too many joining that lobby at once; try again soon.	Códigos errados demais, ou gente demais entrando ao mesmo tempo: tente daqui a pouco.
+The lobby's room code has run out (the matchmaking service no longer knows it). Members by address can still come.	O código da sala expirou. Ainda dá para entrar por endereço.
+The matchmaking could not be started.	Não foi possível iniciar a conexão com o servidor de salas.
 ## es
 Resolución interna	Resolução interna
 La nitidez del juego. 1x es la de la PlayStation 2; más alta usa más memoria de vídeo.	A nitidez do jogo. 1x é a do PlayStation 2; mais alta usa mais memória de vídeo.

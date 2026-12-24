@@ -407,3 +407,47 @@ Ranked	Clasificatorio
 Rankings	Clasificación
 Competitive Profile	Perfil competitivo
 Ranked battles: three fighters each, best of three. Climb the ranks and see the rankings!	Combates clasificatorios: tres luchadores cada uno, al mejor de tres. ¡Sube de rango y mira la clasificación!
+The owner's game could not be reached: the routers allow no direct connection, their firewall blocks the game, or the lobby is gone. Let another player open it, or change network.	No se pudo llegar al juego del dueño: los routers no dejan la conexión directa, su firewall bloquea el juego o la sala ya se cerró. Prueba que la cree otro jugador, o cambia de red.
+The other player's game did not answer.	El juego del otro jugador no respondió.
+The connection to the other player was lost.	Se perdió la conexión con el otro jugador.
+Back to the lobby.	De vuelta a la sala.
+The other player left the match.	El otro jugador salió de la partida.
+The other player's game was closed: the match has ended.	El otro jugador cerró el juego: la partida ha terminado.
+The other player's game lost contact with yours (a connection problem on one side or between you): the match has ended.	El juego del otro jugador perdió el contacto con el tuyo (un problema de conexión de uno de los dos): la partida ha terminado.
+The two games no longer agree (desync): the match has ended.	Los dos juegos ya no coinciden (desincronización): la partida ha terminado.
+The two games no longer agree (desync): your screen and the other player's may now show different fights.	Los dos juegos ya no coinciden (desincronización): tu pantalla y la del otro jugador pueden mostrar combates distintos.
+The other player's game is a different version.	El juego del otro jugador es de otra versión.
+The connection to the host was lost.	Se perdió la conexión con el anfitrión.
+The players' match has ended.	El combate de los jugadores ha terminado.
+The match has ended.	La partida ha terminado.
+The host's match did not begin in two minutes.	La partida del anfitrión no empezó en dos minutos.
+The host's match has not begun yet. Waiting for it...	La partida del anfitrión aún no ha empezado. Esperando...
+Checking your game data...	Comprobando los datos de tu juego...
+The other player's game did not say which game data it has (release 0.1.37, or it was still checking its data): both need 0.1.38 or newer.	El juego del otro jugador no dijo qué datos tiene: los dos necesitan la misma versión, la última.
+Spectating: this screen no longer shows the players' fight (desync). Following the match again from the start...	Espectador: esta pantalla ya no coincide con el combate. Se sigue de nuevo desde el principio...
+Spectating: this screen no longer shows the players' fight (desync). The players' match is not affected.	Espectador: esta pantalla ya no coincide con el combate. La partida de los jugadores no se ve afectada.
+Joining the match as a spectator...	Entrando en la partida como espectador...
+Waiting for the match...	Esperando la partida...
+Tenkaichi Budokai Online: your opponent is here! The match begins.	¡Tu rival ha llegado! Empieza el combate.
+Tenkaichi Budokai Online: the room was closed.	La sala se ha cerrado.
+You closed the lobby.	Cerraste la sala.
+You left the lobby.	Saliste de la sala.
+This computer's clock is wrong: set its date and time, then try again.	El reloj de este PC está mal: ajusta la fecha y la hora y vuelve a intentarlo.
+This computer's address could not be found (no network?).	No se encontró la dirección de este PC (¿sin internet?).
+Quick match needs an official release of the game.	La búsqueda rápida necesita una versión oficial del juego.
+Too many searches from this address; try again in a few minutes.	Demasiadas búsquedas desde esta conexión: prueba en unos minutos.
+The matchmaking service does not know quick match yet.	El servidor aún no admite la búsqueda rápida.
+The matchmaking service gave no answer.	El servidor de salas no respondió.
+The matchmaking service does not take lobbies yet. A lobby by address (a port) still works.	El servidor aún no admite salas. Una sala por dirección (un puerto) sí funciona.
+Room codes need an official release of the game. Playing by address still works.	Los códigos de sala necesitan una versión oficial del juego. Jugar por dirección sí funciona.
+Room codes need an official release of the game. Watching by address still works.	Los códigos de sala necesitan una versión oficial del juego. Ver por dirección sí funciona.
+Too many rooms from this address; try again in a few minutes.	Demasiadas salas desde esta conexión: prueba en unos minutos.
+The matchmaking service gave no room.	El servidor no dio ninguna sala.
+Nobody joined: the room code has run out. Host again for a new one.	No entró nadie y el código caducó. Crea la sala otra vez.
+The matchmaking service does not take spectators yet. Watching by address still works.	El servidor aún no admite espectadores. Ver por dirección sí funciona.
+The host's game is a different version: both players need the same release.	El juego del anfitrión es de otra versión: los dos necesitan la misma.
+Someone has already joined that room.	Ya entró alguien en esa sala.
+No room with that code (codes last ten minutes).	No hay ninguna sala con ese código (duran diez minutos).
+Too many wrong codes from this address, or too many joining that lobby at once; try again soon.	Demasiados códigos equivocados, o demasiada gente entrando a la vez: prueba en un momento.
+The lobby's room code has run out (the matchmaking service no longer knows it). Members by address can still come.	El código de la sala caducó. Todavía se puede entrar por dirección.
+The matchmaking could not be started.	No se pudo iniciar la conexión con el servidor de salas.

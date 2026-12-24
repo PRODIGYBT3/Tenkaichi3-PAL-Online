@@ -74,6 +74,10 @@ static struct {
     int sendConnected, sendFailed, ping;
     Uint64 reportNext, resultNext;
     int lobby, connectedAsked, sessionSeen, sawFight, cand, over;
+    int connectedOk;               /* (v57) the service took this side's "connected" */
+    int again;                     /* (v57) a match called off before it began: the search goes on by itself, its request is on the way */
+    int here;                      /* (v57) the match was played (or not) in this run of the program */
+    int failed;                    /* (v57) its session ended before the service was told of it */
     Uint64 candAt, overAt, arrivedAt;
     int loaded;
     /* (menus v7) the fighters this side played with, and the match's replay to send once its result is known */
@@ -358,12 +362,30 @@ static void take_me(const char *a) { /* (with the lock) */
     sR.synced[2] = js_int(a, "color", 0);
 }
 
+/* (v57) A match called off before it began: why, for the search's page and the line at the top. */
+static void off_set(const char *why, int ping) { /* (with the lock) */
+    SDL_strlcpy(sR.v.off, why, sizeof(sR.v.off));
+    SDL_strlcpy(sR.v.offRival, sR.v.rival, sizeof(sR.v.offRival));
+    sR.v.offPing = ping > 0 ? ping : 0;
+}
+
+/* ... and the search again, without going through the page at rest (the service has this player in its queue, or is asked) */
+static void search_again(unsigned job) { /* (with the lock) */
+    sR.v.state = RK_SEARCH;
+    sR.v.waited = 0;
+    sR.again = 1;
+    sR.todo |= job;
+    SDL_BroadcastCondition(sR.cond);
+}
+
 static void take_state(const char *a) { /* (with the lock) */
     char st[16], m[24];
     int was = sR.v.state;
     if (!js_str(a, "state", st, sizeof(st))) return;
     if (sR.v.state == RK_PLAY || (sR.v.state == RK_RESULT && strcmp(st, "searching") != 0 && strcmp(st, "offer") != 0)) return;
     if (strcmp(st, "searching") == 0) {
+        sR.again = 0;
+        if (was == RK_CONNECT) off_set("line", 0); /* (v57: the other side gave up first) */
         sR.v.state = RK_SEARCH;
         sR.v.waited = js_int(a, "waited", 0);
         sR.v.queued = js_int(a, "queued", 0);
@@ -378,6 +400,8 @@ static void take_state(const char *a) { /* (with the lock) */
         sR.v.accepted = js_int(a, "accepted", 0);
         sR.v.rivalAccepted = js_int(a, "rivalAccepted", 0);
         sR.v.left = js_int(a, "left", 0);
+        sR.again = 0;
+        sR.v.off[0] = '\0';
         if (st[0] == 'o') {
             sR.v.state = RK_OFFER;
         } else {
@@ -399,6 +423,7 @@ static void take_state(const char *a) { /* (with the lock) */
         }
     } else if (strcmp(st, "idle") == 0) {
         char why[24];
+        if (sR.again) return; /* (the search's request is on its way) */
         if (was == RK_SEARCH && js_str(a, "why", why, sizeof(why)) && strcmp(why, "timeout") == 0) say_error("timeout");
         sR.v.state = RK_IDLE;
     }
@@ -416,6 +441,23 @@ static void take_result(const char *a) { /* (with the lock) */
     sR.v.resWon = js_int(a, "won", -1);
     sR.v.resDelta = js_int(a, "delta", 0);
     js_str(a, "why", sR.v.resWhy, sizeof(sR.v.resWhy));
+    if (sR.here && !sR.sawFight && sR.series[0] + sR.series[1] == 0 && strcmp(st, "void") == 0 &&
+        (strcmp(sR.v.resWhy, "ping") == 0 || strcmp(sR.v.resWhy, "not connected") == 0)) {
+        /* (v57) the other side was the one that found the line too slow: the service puts only that one back in the queue.
+           No card for a match that never began: this side searches again too. */
+        fprintf(stderr, "bt3: ranked: the match never began (%s): searching again\n", sR.v.resWhy);
+        off_set(sR.v.resWhy[0] == 'p' ? "ping" : "line", sR.v.resWhy[0] == 'p' ? sR.ping : 0);
+        sR.here = 0;
+        sR.v.resDone = 0;
+        sR.pendMatch[0] = sR.pending[0] = '\0';
+        account_save();
+        SDL_free(sR.rep);
+        sR.rep = NULL;
+        sR.repN = 0;
+        if (sR.v.state != RK_PLAY) search_again(1u << RK_DO_QUEUE);
+        else sR.over = 2;
+        return;
+    }
     sR.v.mmr = js_int(a, "mmr", sR.v.mmr);
     sR.v.tier = js_int(a, "tier", sR.v.tier);
     sR.v.place = js_int(a, "place", sR.v.place);
@@ -658,8 +700,11 @@ static int SDLCALL jobs_thread(void *arg) {
                 }
             } else if (err[0] != '\0' || strstr(a, "\"state\":\"searching\"") != NULL || strstr(a, "\"state\":\"idle\"") != NULL) {
                 /* (the ping is too high, the rival gave up, or it took too long: no match) */
-                fprintf(stderr, "bt3: ranked: the match is called off (%s)\n", err[0] != '\0' ? err : "no match");
+                fprintf(stderr, "bt3: ranked: the match is called off (%s), ping %d ms\n", err[0] != '\0' ? err : "no match", sR.ping);
+                off_set((err[0] == '\0' || strcmp(err, "wrong moment") == 0) && sR.ping > 150 ? "ping" : "rival", sR.ping); /* (an error: the other side said it first) */
                 sR.over = 2;
+            } else {
+                sR.connectedOk = 1;
             }
             SDL_UnlockMutex(sR.lock);
             continue;
@@ -694,6 +739,12 @@ static int SDLCALL jobs_thread(void *arg) {
             } else if (err[0] != '\0' && strcmp(err, "already reported") != 0) { /* (no such match any more) */
                 sR.pendMatch[0] = sR.pending[0] = '\0';
                 account_save();
+                if (sR.here && !sR.sawFight && sR.series[0] + sR.series[1] == 0 && strcmp(err, "wrong moment") == 0 && sR.v.state == RK_RESULT) {
+                    /* (v57) this side had said "connected" and the other never did: the match never began */
+                    sR.here = 0;
+                    off_set("line", 0);
+                    search_again(J_FAILED | 1u << RK_DO_QUEUE);
+                }
                 if (sR.v.state == RK_RESULT) sR.v.state = RK_IDLE;
                 sR.todo |= J_ME;
                 fprintf(stderr, "bt3: ranked: the report was not taken: %s\n", err);
@@ -799,13 +850,15 @@ static int SDLCALL jobs_thread(void *arg) {
                     SDL_WaitConditionTimeout(sR.cond, sR.lock, 4000);
                     if (sR.open) sR.todo |= J_ME;
                 } else {
+                    sR.again = 0;
                     say_error("offline");
                 }
             } else if (strcmp(err, "no session") == 0 || strcmp(err, "banned") == 0) {
                 no_session();
                 say_error(err);
             } else if (err[0] != '\0') {
-                say_error(err);
+                if (!(sR.todo & (1u << RK_DO_QUEUE))) sR.again = 0;
+                if (job != J_FAILED) say_error(err); /* (v57: the other side said it first: nothing the player did) */
                 if (sR.v.state == RK_START || sR.v.state == RK_OFF) sR.v.state = RK_IDLE;
                 if (job == (1u << RK_DO_ACCEPT) || job == (1u << RK_DO_DECLINE) || job == J_FAILED) sR.todo |= 1u << RK_DO_REFRESH;
                 if (job == (1u << RK_DO_QUEUE)) sR.todo |= J_ME;
@@ -839,6 +892,7 @@ static int SDLCALL jobs_thread(void *arg) {
                 }
                 sR.syncKnown = 1;
             } else {
+                if ((job == J_FAILED && !(sR.todo & (1u << RK_DO_QUEUE))) || job == (1u << RK_DO_QUEUE)) sR.again = 0; /* (its answer: whatever it says now holds) */
                 take_state(a);
             }
             SDL_UnlockMutex(sR.lock);
@@ -1026,6 +1080,10 @@ int Port_RankedDo(int what, int a, const char *s, const char *t) {
     case RK_DO_ACCEPT: sR.v.accepted = 1; break;
     case RK_DO_REFRESH: sR.todo |= J_ME; break;
     }
+    if (what == RK_DO_QUEUE || what == RK_DO_CANCEL) { /* (v57: the player's own search, or its end) */
+        sR.v.off[0] = '\0';
+        sR.again = 0;
+    }
     if (what != 0) sR.todo |= 1u << what;
     SDL_BroadcastCondition(sR.cond);
     SDL_UnlockMutex(sR.lock);
@@ -1103,6 +1161,48 @@ static void result_watch(void) {
     }
 }
 
+/* both at the team select: the service is told, with the ping (with the lock) */
+static void connected_ask(int ping) {
+    sR.connectedAsked = 1;
+    sR.arrivedAt = SDL_GetTicks();
+    sR.sendConnected = 0;
+    sR.ping = ping;
+    sR.todo |= J_CONNECTED;
+    SDL_strlcpy(sR.pendMatch, sR.match, sizeof(sR.pendMatch));
+    SDL_strlcpy(sR.pending, "crash", sizeof(sR.pending)); /* (until it ends some other way) */
+    account_save();
+    SDL_BroadcastCondition(sR.cond);
+}
+
+/* the match is called off before it began: the session ends, with the reason (with the lock) */
+static void called_off(void) {
+    char line[160];
+    sR.over = 3;
+    sR.pendMatch[0] = sR.pending[0] = '\0';
+    account_save();
+    if (strcmp(sR.v.off, "ping") == 0 && sR.v.offPing > 0) {
+        SDL_snprintf(line, sizeof(line), Port_L("Ping demasiado alto con \xc2\xab%s\xc2\xbb (%d ms): se busca otro rival.", "The ping to \"%s\" is too high (%d ms): searching for another rival."),
+                     sR.v.offRival, sR.v.offPing);
+    } else {
+        SDL_strlcpy(line, Port_L("Partida clasificatoria cancelada: no cuenta para nadie.", "Ranked match called off: it counts for nobody."), sizeof(line));
+    }
+    NetIo_End(3, line);
+}
+
+int Ranked_Meet(int ping) {
+    int r = 3;
+    if (sR.lock == NULL) return 3;
+    SDL_LockMutex(sR.lock);
+    if (sR.v.state == RK_PLAY) {
+        sR.sessionSeen = 1;
+        if (!sR.connectedAsked && ping >= 0) connected_ask(ping);
+        if (sR.over == 2) called_off();
+        r = !sR.connectedAsked ? 0 : sR.connectedOk && sR.over == 0 ? 2 : 1;
+    }
+    SDL_UnlockMutex(sR.lock);
+    return r;
+}
+
 void Ranked_Tick(void) {
     static int autoStep, autoWait;
     const char *e = getenv("BT3_RANKED");
@@ -1112,24 +1212,9 @@ void Ranked_Tick(void) {
     session = Port_NetSession();
     SDL_LockMutex(sR.lock);
     if (session && sR.v.state == RK_PLAY && Port_NetRanked()) {
-        static Uint64 metAt;
         int p = Port_NetRankedPing();
         sR.sessionSeen = 1;
-        if (p == -2) metAt = 0;
-        else if (metAt == 0) metAt = SDL_GetTicks();
-        /* (v54.1) the ping is the best of the last packets, and just after connecting there are few: one that came late
-           called a good match off (and kept the two apart for ten minutes). A high one has 4 s to come down. */
-        if (p != -2 && !sR.connectedAsked && (p <= 150 || SDL_GetTicks() - metAt > 4000)) { /* both at the team select: the service is told (before the fight) */
-            sR.connectedAsked = 1;
-            sR.arrivedAt = SDL_GetTicks();
-            sR.sendConnected = 0;
-            sR.ping = p;
-            sR.todo |= J_CONNECTED;
-            SDL_strlcpy(sR.pendMatch, sR.match, sizeof(sR.pendMatch));
-            SDL_strlcpy(sR.pending, "crash", sizeof(sR.pending)); /* (until it ends some other way) */
-            account_save();
-            SDL_BroadcastCondition(sR.cond);
-        }
+        if (p != -2 && !sR.connectedAsked) connected_ask(p); /* (v57: asked before the team select is shown, Ranked_Meet; here only if it was not) */
         if (sR.over == 0 && sR.sawFight && Port_TestEnv("BT3_TEST_RANKED_QUIT") != NULL) { /* (testing: this player leaves) */
             extern void Port_NetLeave(void);
             SDL_UnlockMutex(sR.lock);
@@ -1147,10 +1232,7 @@ void Ranked_Tick(void) {
             sR.over = 3;
             NetIo_End(3, Port_L("Combate clasificatorio terminado.", "The ranked battle is over."));
         } else if (sR.over == 2) {
-            sR.over = 3;
-            sR.pendMatch[0] = sR.pending[0] = '\0';
-            account_save();
-            NetIo_End(3, Port_L("Partida clasificatoria cancelada: no cuenta para nadie.", "Ranked match called off: it counts for nobody."));
+            called_off();
         }
         SDL_UnlockMutex(sR.lock);
         return;
@@ -1158,7 +1240,12 @@ void Ranked_Tick(void) {
     if (!session && sR.v.state == RK_PLAY && sR.sessionSeen) { /* back from it */
         sR.sessionSeen = 0;
         if (sR.over == 0 && strcmp(sR.pending, "crash") == 0) SDL_strlcpy(sR.pending, "net", sizeof(sR.pending)); /* (this game is still here) */
-        if (sR.pendMatch[0] != '\0' || sR.over == 1 || sR.v.resDone) {
+        if (sR.failed) { /* (v57) the line was gone, or the other side called it off, before the match began (Ranked_SessionLeaving) */
+            sR.failed = 0;
+            search_again(J_FAILED);
+        } else if (sR.over == 3 && sR.v.off[0] != '\0' && !sR.v.resDone) { /* (v57) called off: the service has this side back in its queue; asked again in case it has not */
+            search_again(1u << RK_DO_QUEUE);
+        } else if (sR.pendMatch[0] != '\0' || sR.over == 1 || sR.v.resDone) {
             sR.v.state = RK_RESULT;
             if (!sR.v.resDone && sR.pendMatch[0] != '\0' && !sR.v.busy && !(sR.todo & (J_REPORT | J_RESULT))) sR.todo |= J_REPORT; /* (once: not again while its answer is waited for) */
         } else {
@@ -1185,6 +1272,9 @@ void Ranked_Tick(void) {
             sR.lobby = 0;
             sR.ticket[0] = '\0';
             sR.connectedAsked = sR.sessionSeen = sR.sawFight = sR.over = sR.v.resDone = sR.v.resOffline = 0;
+            sR.connectedOk = sR.again = sR.failed = 0;
+            sR.here = 1;
+            sR.v.off[0] = '\0';
             sR.teamN = 0;
             sR.cand = -1;
             sR.series[0] = sR.series[1] = 0;
@@ -1197,9 +1287,8 @@ void Ranked_Tick(void) {
             fprintf(stderr, "bt3: ranked: no connection (%d)\n", st);
             sR.lobby = 0;
             sR.ticket[0] = '\0';
-            sR.todo |= J_FAILED;
-            sR.v.state = RK_SEARCH;
-            SDL_BroadcastCondition(sR.cond);
+            off_set("line", 0);
+            search_again(J_FAILED);
             SDL_UnlockMutex(sR.lock);
             Port_LobbyCancel();
             return;
@@ -1257,7 +1346,9 @@ void Ranked_SessionLeaving(int gone, int byeWhy, int apart) {
     SDL_LockMutex(sR.lock);
     if (sR.v.state == RK_PLAY && sR.over == 0) {
         if (!sR.connectedAsked) { /* (it never began) */
-            sR.todo |= J_FAILED;
+            int p = Port_NetRankedPing();
+            off_set(gone == 1 && p > 150 ? "ping" : "line", p);
+            sR.failed = 1;
             sR.sessionSeen = 1;
         } else {
             /* (v29.5) "left": the other game said goodbye on purpose (its player left or closed it); "net": the line was

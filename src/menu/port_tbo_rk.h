@@ -528,8 +528,23 @@ static void Rk_Draw(void) {
         Cz_Text(0, cx, 702.0f, 54.0f, line, 0.0f, 1, CZ_GOLD3, CZ_GOLD, Ps_Rgba(0x3A, 0x18, 0x00, 0x80), a);
         if (s < 120) sprintf(line, L("Rivales a %d puntos de MMR como mucho", "Rivals within %d MMR points"), s < 30 ? 100 : s < 60 ? 200 : 300);
         else Ps_Copy(line, L("Ampliando la b\xc3\xbasqueda poco a poco", "Widening the search little by little"), 160);
+        if (sRkV.off[0] != 0 && s < 25) { /* (v57) the last match was called off before it began: why, instead of the search's rules */
+            char *who = sRkV.offRival;
+            if (Rk_Same(sRkV.off, "ping") && sRkV.offPing > 0) {
+                sprintf(line, L("Ping demasiado alto con %s: %d ms", "The ping to %s is too high: %d ms"), who, (int)sRkV.offPing);
+            } else if (Rk_Same(sRkV.off, "ping")) {
+                sprintf(line, L("Ping demasiado alto con %s", "The ping to %s is too high"), who);
+            } else if (Rk_Same(sRkV.off, "line")) {
+                sprintf(line, L("No se pudo conectar con %s", "Could not connect to %s"), who);
+            } else {
+                sprintf(line, L("La partida con %s se cancel\xc3\xb3", "The match with %s was called off"), who);
+            }
+            Cz_T(cx, 766.0f, 23.0f, line, CZ_GOLD, 1, mid - x0 - 100.0f);
+            Cz_T(cx, 804.0f, 19.0f, L("No cuenta para nadie. Buscando otro rival.", "It counts for nobody. Searching for another rival."), CZ_TXT, 1, mid - x0 - 100.0f);
+        } else {
         Cz_T(cx, 766.0f, 21.0f, line, CZ_TXT, 1, mid - x0 - 100.0f);
         Cz_T(cx, 804.0f, 18.0f, L("Primero alguien de tu nivel; la b\xc3\xbasqueda se ampl\xc3\xad" "a con el tiempo.", "Someone of your level first; the search widens with time."), RK_SOFT, 1, mid - x0 - 100.0f);
+        }
         if (sRkV.queued > 0) {
             sprintf(line, L("%d buscando ahora", "%d searching now"), (int)sRkV.queued);
             Cz_T(cx, 844.0f, 18.0f, line, CZ_OK, 1, 0.0f);
@@ -567,7 +582,11 @@ static void Rk_Draw(void) {
             Cz_T(cx, 814.0f, 22.0f, sRkV.accepted ? L("Aceptada. Esperando a tu rival...", "Accepted. Waiting for your rival...") : L("\xc2\xbf" "Aceptas el combate?", "Do you accept the battle?"), CZ_OK, 1, 0.0f);
         } else {
             s32 dots = (sTb->frames / 20) % 4;
-            Cz_T(cx, 760.0f, 22.0f, L("Enlazando los dos juegos", "Linking the two games"), CZ_TXT, 1, 0.0f);
+            s32 s = (sTb->frames - sRk.at) / 60;
+            if (s < 5) Ps_Copy(line, L("Enlazando los dos juegos", "Linking the two games"), 160);
+            else sprintf(line, L("Enlazando los dos juegos: %d s", "Linking the two games: %d s"), (int)s); /* (v57: it moves, and it ends) */
+            Cz_T(cx, 760.0f, 22.0f, line, CZ_TXT, 1, 0.0f);
+            if (s >= 8) Cz_T(cx, 850.0f, 19.0f, L("Est\xc3\xa1 tardando: si no se logra en 25 s, se busca otro rival.", "It is taking long: after 25 s another rival is searched for."), RK_SOFT, 1, mid - x0 - 100.0f);
             for (k = 0; k < dots; k++) Cz_Nine(TBO_CZ_DOT, cx - 30.0f + (f32)k * 30.0f - 6.0f, 800.0f, cx - 30.0f + (f32)k * 30.0f + 6.0f, 812.0f, 6.0f, Ps_Tint(Ps_Rgba(0xFF, 0xD7, 0x7A, 0xFF)), a);
         }
         Cz_GuideDraw(offer ? L("Rechazar tiene una espera de un minuto.", "Declining means a minute's wait.") : L("Si no pod\xc3\xa9is conectar, vuelves a la cola sin penalizaci\xc3\xb3n.", "If you cannot connect, you are back in the queue without penalty."));

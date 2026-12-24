@@ -2709,8 +2709,9 @@ static void timers(void) {
                 if (sTok.has && strcmp(sTok.code, sJoinCode) == 0) {
                     tok_forget("its lobby does not answer");
                 }
-                member_closed("The lobby's owner did not answer. A firewall on the owner's PC may be blocking the game: "
-                              "allow Tenkaichi3Decomp through it (Windows Firewall: allow an app), then try again.");
+                /* (v57: a firewall alone is rarely it, the owner's game knocks from its side too: most often the routers) */
+                member_closed("The owner's game could not be reached: the routers allow no direct connection, their firewall blocks the game, "
+                              "or the lobby is gone. Let another player open it, or change network.");
                 return;
             }
         } else {
