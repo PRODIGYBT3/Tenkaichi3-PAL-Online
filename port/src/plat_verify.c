@@ -162,6 +162,16 @@ static void finish(void) {
     Port_UiNotice("Modified game data: this build supports the original USA disc. Glitches are expected.");
 }
 
+/* The look at every file of the disc (68,600 of them, twice: the disc's and mods/) took most of a core for 20 s on slow cores, longer
+   on a hard disk, and could still be going on in the first fight. Windows' background mode: it runs, and reads the
+   disk, when nothing else wants to. Only around that loop: no lock is held in it for long. */
+#ifdef _WIN32
+#include <windows.h>
+static void behind(int on) { SetThreadPriority(GetCurrentThread(), on ? THREAD_MODE_BACKGROUND_BEGIN : THREAD_MODE_BACKGROUND_END); }
+#else
+static void behind(int on) { (void)on; }
+#endif
+
 static void *verify_thread(void *arg) {
     const char *root = Port_FileRoot();
     char path[700], rel[64], cache[700];
@@ -185,6 +195,7 @@ static void *verify_thread(void *arg) {
     snprintf(path, sizeof(path), "%s/disc/PAL.txt", root);
     sPal = stat(path, &st) == 0;
     /* the signature: every file's size and time, and whether mods/ has one for it */
+    behind(1);
     for (n = 0; n < FILES; n++) {
         uint64_t rec[4] = { 0, 0, 0, 0 };
         rel_of(n, rel, sizeof(rel));
@@ -211,6 +222,7 @@ static void *verify_thread(void *arg) {
         }
         sig = crc_add(sig, (const uint8_t *)rec, sizeof(rec));
     }
+    behind(0);
     if (sPal || sDiffer + sMissing + sMods > 0) {
         /* Enough to say so, and at once: a modified disc's data can stop the game within seconds of its start
            (seen with a romhack's models), long before 3 GB are read. Files of the original's size are not read

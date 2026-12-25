@@ -1203,12 +1203,24 @@ for good. Three causes, three changes:
 | "120" | 115, then 60 for the rest of the fight | 120 every second |
 | "240" | 115, then 60 | 226 to 230 every second |
 
+### Low-end PC mode
+
+First row of F1 > Video, setting `modest` (0 not used yet, 1 on, 2 left by the player). On: 1x, 30 pictures a second, no distance blur, movement
+blur or weather (`MODEST_FX`), and the drawing on a core of its own from the next start (`Gs_RenderThreadDefault`; four logical cores or more). It writes the
+ordinary settings and keeps the player's in `modest_scale`, `modest_interp`, `modest_fx`; leaving it puts back those not changed by hand meanwhile. Only the
+picture: the fight, replays and online play are the same.
+
+It comes on by itself (gs_draw.c `modest_watch`) when a fight does not fit the machine: ten half seconds within a minute of fighting in which fewer than 88% of
+the game's steps were shown. The time spent waiting for the other player is taken off, so that a bad connection does not look like a slow machine. Not in a
+fight's first four seconds, not with F1 open, and never again once the player has switched it off. `BT3_DYN_LOG=1` writes every half second; `BT3_SLOW_GPU=45000` makes
+a chip slow enough to see it happen. The card's name is not used: an Intel UHD with a good processor holds 60 at 2x.
+
 ### Dynamic resolution (v25)
 
 "FPS steady at any resolution": at "240" measured 1x 226-240, 4x 240 then 120, 6x 120 then 60, 8x 60 (the chip
 cannot draw eight 4096 x 3584 pictures a tick). gs_draw.c `dyn_scale`, setting `dyn_scale` (F1 > Video, on by
 default; `BT3_DYN_SCALE`): the internal scale follows the chip, never above the chosen one (`sUserScale`, what F1
-shows and the file keeps) nor under 2x; down when the pictures take > 85% of their time for 1 s (straight to where
+shows and the file keeps) nor under 2x (1x in the low-end PC mode); down when the pictures take > 85% of their time for 1 s (straight to where
 they would take about 70%), up after 3 s under 50%; a size that failed is not tried again for 30 s (doubling, up
 to 5 min). The number of in-between pictures only goes down once the scale is at its floor. Found with it: a scale
 change at a camera cut (a tick shown again at the in-between moments) dropped the buffer table that list still drew

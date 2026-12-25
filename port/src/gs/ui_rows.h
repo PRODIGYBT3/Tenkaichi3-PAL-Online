@@ -4,6 +4,7 @@
 // said of a row (its name in Spanish, what it does) is the table's; the search looks through it. Included by ui.cpp.
 struct RowText { const char *en, *es, *help; int tab; };
 static const RowText kRows[] = {
+    {"Low-end PC mode", "Modo PC modesto", "Para un PC que no llega: 1x, 30 FPS y efectos ligeros. Se pone solo si hace falta; al quitarlo, todo vuelve a como estaba.", 0},
     {"Internal resolution", "Resolución interna", "La nitidez del juego. 1x es la de la PlayStation 2; más alta usa más memoria de vídeo.", 0},
     {"Aspect ratio", "Forma de la imagen", "Más ancha que 4:3 enseña más combate a los lados.", 0},
     {"2D filtering", "Filtro 2D", "Cómo se dibujan los menús, el texto y el marcador por encima de 1x.", 0},

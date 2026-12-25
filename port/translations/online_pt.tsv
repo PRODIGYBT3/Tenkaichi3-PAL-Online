@@ -1575,6 +1575,11 @@ No room with that code (codes last ten minutes).	Não há sala com esse código 
 Too many wrong codes from this address, or too many joining that lobby at once; try again soon.	Códigos errados demais, ou gente demais entrando ao mesmo tempo: tente daqui a pouco.
 The lobby's room code has run out (the matchmaking service no longer knows it). Members by address can still come.	O código da sala expirou. Ainda dá para entrar por endereço.
 The matchmaking could not be started.	Não foi possível iniciar a conexão com o servidor de salas.
+Low-end PC mode	Modo PC modesto
+For a PC that cannot keep up: 1x, 30 FPS, no blurs or weather haze, and the drawing on a core of its own.\nIt comes on by itself when a fight does not fit this machine. The fight and online play are the same.\nSwitched off, everything goes back to what it was, and it does not come on by itself again.	Para um PC que não dá conta: 1x, 30 FPS, sem desfoques nem névoa, e o desenho em outro núcleo.\nLiga sozinho quando uma luta não cabe neste PC. A luta e o online não mudam.\nAo desligar, tudo volta a ser como era, e não liga mais sozinho.
+Restart the game to complete it: the drawing gets a core of its own.	Reinicie o jogo para completar: vai desenhar em outro núcleo.
+This PC is struggling: low-end PC mode is on. Better still after a restart. Switch it off in F1 > Video.	Seu PC está no limite: modo PC modesto ligado. Ao reiniciar o jogo fica ainda melhor. Desligue em F1 > Vídeo.
+This PC is struggling: low-end PC mode is on. Switch it off in F1 > Video.	Seu PC está no limite: modo PC modesto ligado. Desligue em F1 > Vídeo.
 ## es
 Resolución interna	Resolução interna
 La nitidez del juego. 1x es la de la PlayStation 2; más alta usa más memoria de vídeo.	A nitidez do jogo. 1x é a do PlayStation 2; mais alta usa mais memória de vídeo.
@@ -1925,3 +1930,5 @@ Menú de selección de personajes	Menu de seleção de personagens
 Nueva selección de escenario	Nova seleção de cenário
 Nuevo: todos los luchadores en una cuadrícula con buscador, sagas, formas y los dos equipos a la vista, con 100 segundos para elegir. Original: el del juego. Cuenta desde la siguiente vez que se abre; en línea manda el anfitrión.	Novo: todos os lutadores em uma grade com busca, sagas, formas e as duas equipes à vista, com 100 segundos para escolher. Original: o do jogo. Vale a partir da próxima vez que abrir; online vale a escolha do anfitrião.
 Combates por equipos. Nuevo: los escenarios son portales con sus horas del día y los votos de los dos jugadores. Original: el del juego. En línea manda el anfitrión.	Lutas em equipe. Novo: os cenários são portais com seus horários do dia e os votos dos dois jogadores. Original: o do jogo. Online vale a escolha do anfitrião.
+Modo PC modesto	Modo PC modesto
+Para un PC que no llega: 1x, 30 FPS y efectos ligeros. Se pone solo si hace falta; al quitarlo, todo vuelve a como estaba.	Para um PC que não dá conta: 1x, 30 FPS e efeitos leves. Liga sozinho se for preciso; ao desligar, tudo volta a ser como era.

@@ -1501,9 +1501,9 @@ static int draw_state(int ctx, int topo, int sprite, int vu, GsDraw *d, float *u
                 sBlockSample = 0;
             }
         } else {
-            uint64_t tg0 = gpu_now();
+            uint64_t tg0 = GS_DRAW_LOG ? gpu_now() : 0;
             d->tex = texture_get(ctx);
-            gDrawLookNs += gpu_now() - tg0; /* (BT3_DRAW_LOG: all of the texture lookups, the new ones' work in it) */
+            if (GS_DRAW_LOG) { gDrawLookNs += gpu_now() - tg0; } /* (BT3_DRAW_LOG: all of the texture lookups, the new ones' work in it) */
         }
     }
     d->sampler = (int)((gGs.tex1[ctx] >> 5) & 1) | ((cl & 3) ? 2 : 0) | (((cl >> 2) & 3) ? 4 : 0);
@@ -5154,7 +5154,8 @@ void GsDraw_DynScaleSet(int on) {
     }
 }
 
-static int dyn_floor(void) { return sUserScale < 2 ? sUserScale : 2; }
+int GsDraw_Modest(void);
+static int dyn_floor(void) { return sUserScale < 2 || GsDraw_Modest() ? 1 : 2; } /* (the low-end PC mode with a scale chosen by hand: down to 1x) */
 
 /* The most worth drawing: the picture reaches the window through one bilinear blit (gs_gpu.c), which reads the 2 x 2
    pixels around each one it makes: past twice the shown height in lines, the extra ones are drawn and never seen. At
@@ -5610,6 +5611,130 @@ void GsDraw_FrameSkipSet(int on) {
     Port_SettingSave("frame_skip", sSkipOn);
 }
 
+/* ---- The low-end PC mode (setting modest, F1 > Video; asked for by the user, 2026-12-24) -----------------------------
+   A friend's laptop (Intel UHD, GeForce MX110) fell to 17 pictures a second. Measured on slow cores and an integrated
+   chip: the chip's time goes with the resolution, the processor's with handing over some 1,800 draws, for every picture
+   again. So the mode is 1x, 30 pictures, no blurs and no weather haze, and the drawing on a core of its own
+   (gs_core.c Gs_RenderThreadDefault, from the next start). It writes the ordinary settings and remembers what they were:
+   each can still be changed by hand, and leaving the mode puts back those that were not. Only the picture: the fight,
+   replays and online play are the same.
+   "modest": 0 not used yet, 1 on, 2 left by the player (then it never comes on by itself). */
+#define MODEST_FX (16u | 32u | 64u) /* distance blur, movement blur, weather */
+static int sModest = -1;
+
+int GsDraw_Modest(void) {
+    if (sModest < 0) {
+        sModest = Port_Setting("modest", 0);
+    }
+    return sModest == 1;
+}
+
+void GsDraw_ModestSet(int on) {
+    int interp = gsInterp < 0 ? Port_Setting("interp", 0) : gsInterp;
+
+    if ((on != 0) == GsDraw_Modest()) {
+        return;
+    }
+    if (on) {
+        Port_SettingSave("modest_scale", sUserScale);
+        Port_SettingSave("modest_interp", interp);
+        Port_SettingSave("modest_fx", (int)gsFxOff);
+        sUserScale = 1;
+        interp = 0;
+        gsFxOff |= MODEST_FX;
+    } else {
+        int scale = Port_Setting("modest_scale", 2);
+        if (sUserScale == 1) {
+            sUserScale = scale < 1 ? 1 : scale > 8 ? 8 : scale;
+        }
+        if (interp == 0) {
+            interp = Port_Setting("modest_interp", 1);
+            interp = interp < 0 ? 0 : interp > 3 ? 3 : interp;
+        }
+        gsFxOff &= ~(MODEST_FX & ~(unsigned)Port_Setting("modest_fx", 0));
+    }
+    if (gsScale != sUserScale) {
+        gsPendingScale = sUserScale; /* applied between two frames */
+    }
+    if (gsInterp >= 0) {
+        gsInterp = interp;
+    }
+    sModest = on ? 1 : 2;
+    Port_SettingSave("modest", sModest);
+    Port_SettingSave("scale", sUserScale);
+    Port_SettingSave("interp", interp);
+    Port_SettingSave("fx_off", (int)gsFxOff);
+    Port_SettingsWrite();
+    fprintf(stderr, "bt3: low-end PC mode %s: %dx, %d fps\n", on ? "on" : "off", sUserScale, 30 << interp);
+}
+
+/* Does this machine need it? Asked in a fight, by what the player sees: of the steps the game should have shown in half a
+   second (15, or 18 at 120 %), two or more were not (frame skipping, or the game running slowly). The time the game waited for the
+   other player is taken off, or a bad connection would look like a slow machine. (The work of a step was measured first: a
+   chip that is behind hides in the wait for the blank, and 45 ms a picture looked like 28.) Ten such half seconds within a minute of
+   fighting (the heavy moments of a fight are short) turn the mode on, with a line that says so. By then the pictures are
+   down to 30 (interp_level) and the resolution to 2x (dyn_scale) by themselves. Not in a fight's first four seconds (new
+   pipelines, loads), nor a half second with one long stop in it. */
+static void modest_watch(void) {
+    extern int Port_BattleSeqState(void);                   /* headless.c: 0 to 3 until the fight is decided */
+    extern void Port_UiNotice(const char *text);            /* ui.cpp */
+    extern const char *Port_L(const char *es, const char *en); /* tbo_text.c */
+    extern int Gs_RenderThreaded(void), Gs_RenderThreadDefault(int interp);
+    extern int gPortOverlayOpen;
+    extern uint64_t gGsNetWaitAll; /* gs_core.c */
+    static uint64_t from, wait0;
+    static unsigned shown, ticks, at;
+    static uint8_t bad[120]; /* (a minute of half seconds) */
+    uint64_t now = SDL_GetTicksNS(), took, wait, due;
+    int state = Port_BattleSeqState(), i, count = 0;
+
+    if (sModest < 0) {
+        GsDraw_Modest();
+    }
+    if (sModest != 0 || state < 0 || state > 3 || gPortOverlayOpen || getenv("BT3_UNCAPPED") != NULL) {
+        from = 0;
+        ticks = state < 0 ? 0 : ticks;
+        return;
+    }
+    if (++ticks < 120 || (sUserScale == 1 && gsInterp == 0 && Gs_RenderThreaded())) { /* (or nothing left to give) */
+        return;
+    }
+    if (from == 0) {
+        from = now;
+        wait0 = gGsNetWaitAll;
+        shown = 0;
+        return;
+    }
+    shown++;
+    took = now - from;
+    if (took < 500000000ull) {
+        return;
+    }
+    wait = gGsNetWaitAll - wait0;
+    due = (took > wait ? took - wait : 0) * 100 / interp_tick_ns(); /* (hundredths of a step) */
+    bad[at] = took < 900000000ull && shown * 10000ull < due * 88;
+    if (getenv("BT3_DYN_LOG") != NULL) {
+        fprintf(stderr, "modest: %u steps shown of %.1f (waited %.0f ms for the other player)%s\n", shown, (double)due / 100.0, (double)wait / 1e6, bad[at] ? ": too few" : "");
+    }
+    from = now;
+    wait0 = gGsNetWaitAll;
+    shown = 0;
+    at = (at + 1) % 120;
+    for (i = 0; i < 120; i++) {
+        count += bad[i];
+    }
+    if (count < 10) {
+        return;
+    }
+    memset(bad, 0, sizeof(bad));
+    GsDraw_ModestSet(1);
+    Port_UiNotice(!Gs_RenderThreaded() && Gs_RenderThreadDefault(0)
+                      ? Port_L("Tu PC va justo: modo PC modesto activado. Al reiniciar el juego ir\xc3\xa1 a\xc3\xban mejor. Se quita en F1 > V\xc3\xad" "deo.",
+                               "This PC is struggling: low-end PC mode is on. Better still after a restart. Switch it off in F1 > Video.")
+                      : Port_L("Tu PC va justo: modo PC modesto activado. Se quita en F1 > V\xc3\xad" "deo.",
+                               "This PC is struggling: low-end PC mode is on. Switch it off in F1 > Video."));
+}
+
 static void skip_decide(void) {
     extern int Port_PaceBehindUs(void);        /* plat_stub.c */
     extern volatile int gPortNetWindowClose;   /* (any picture the settings or online window waits for is shown) */
@@ -5793,5 +5918,6 @@ void GsGpu_FrameEnd(void) {
         }
     }
     gGpuEndNs += gpu_now() - t0;
+    modest_watch();
     skip_decide();
 }

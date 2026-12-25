@@ -124,6 +124,9 @@ extern "C" volatile int gPortSpecMenuAsk;
 extern "C" int Gs_RenderThreaded(void);  // gs_core.c: the pictures drawn on a core of their own
 extern "C" int GsDraw_DynScale(void);    // gs_draw.c: dynamic resolution (PAL port)
 extern "C" void GsDraw_DynScaleSet(int on);
+extern "C" int GsDraw_Modest(void); // gs_draw.c: the low-end PC mode
+extern "C" void GsDraw_ModestSet(int on);
+extern "C" int Gs_RenderThreadDefault(int interp); // gs_core.c
 extern "C" int gsScale;                 // gs_draw.c: the scale being drawn at now
 volatile int gPortSpecMenuAsk;
 extern "C" void Port_UiNotice(const char *text);
@@ -1510,6 +1513,22 @@ static void video_tab(PortVideo &v) {
     char label[64];
     int best = 0, count = 0;
 
+    {   // (the first row: whoever needs it should not have to look for it)
+        bool modest = GsDraw_Modest() != 0;
+        if (Row::Checkbox(RowUi_On() ? "Low-end PC mode" : Port_L("Modo PC modesto", "Low-end PC mode"), &modest)) {
+            GsDraw_ModestSet(modest ? 1 : 0);
+            GsGpu_GetSettings(&v); // (it changes rows of this window: what they show now, or they would be written back)
+        }
+        Row::Tip("%s", Port_L("Para un PC que no llega: 1x, 30 FPS, sin desenfoques ni bruma, y el dibujo en otro n\xc3\xba" "cleo.\n"
+                 "Se pone solo cuando un combate no cabe en este PC. El combate y el online no cambian.\n"
+                 "Al quitarlo todo vuelve a como estaba, y ya no se pone solo.",
+                 "For a PC that cannot keep up: 1x, 30 FPS, no blurs or weather haze, and the drawing on a core of its own.\n"
+                 "It comes on by itself when a fight does not fit this machine. The fight and online play are the same.\n"
+                 "Switched off, everything goes back to what it was, and it does not come on by itself again."));
+        if (modest && !Gs_RenderThreaded() && Port_Setting("render_thread", Gs_RenderThreadDefault(0)) != 0 && Port_Setting("gpu_api", 0) != 1) {
+            ImGui::TextDisabled("%s", Port_L("Reinicia el juego para completarlo: dibujar\xc3\xa1 en otro n\xc3\xba" "cleo.", "Restart the game to complete it: the drawing gets a core of its own."));
+        }
+    }
     snprintf(label, sizeof(label), "%dx  (%d x %d)", v.scale, 512 * v.scale, 448 * v.scale);
     if (Row::BeginCombo("Internal resolution", label)) {
         for (int n = 1; n <= 8; n++) {
@@ -1562,7 +1581,7 @@ static void video_tab(PortVideo &v) {
         {
             extern int Port_Setting(const char *name, int def);
             extern void Port_SettingSave(const char *name, int value);
-            bool thr = Port_Setting("render_thread", Port_Setting("interp", 0) >= 2 || (Port_Setting("interp", 0) == 1 && SDL_GetNumLogicalCPUCores() >= 4)) != 0; /* (gs_core.c: on by default with 120 / 240) */
+            bool thr = Port_Setting("render_thread", Gs_RenderThreadDefault(Port_Setting("interp", 0))) != 0; /* (gs_core.c) */
             if (Row::Checkbox("Render on a second processor core (experimental, after a restart)", &thr)) {
                 Port_SettingSave("render_thread", thr ? 1 : 0);
                 Port_SettingsWrite(); /* (kept outside the window's own values: written here, or it was lost at the end) */

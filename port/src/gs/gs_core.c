@@ -991,10 +991,10 @@ void Gs_Gif(const uint8_t *p, uint32_t qwc) {
         } else { /* IMAGE */
             uint32_t n = loops < qwc ? loops : qwc;
             extern uint64_t gDrawXferNs; /* (BT3_DRAW_LOG: the time writing pictures into GS memory) */
-            uint64_t t0 = now_ns();
+            uint64_t t0 = GS_DRAW_LOG ? now_ns() : 0;
             sStat[6] += n;
             transfer_data((const uint8_t *)q, n * 16);
-            gDrawXferNs += now_ns() - t0;
+            if (GS_DRAW_LOG) { gDrawXferNs += now_ns() - t0; }
             q += 2 * n;
             qwc -= n;
             loops -= n;
@@ -1077,9 +1077,9 @@ static void vif(const uint32_t *w, uint32_t count) {
         case 0x05: GsVu1_SetMode(imm); break;
         case 0x14: case 0x15: case 0x17: { /* (BT3_DRAW_LOG: the time in vertex programs, their draws in it) */
             extern uint64_t gDrawVuNs;
-            uint64_t t0 = now_ns();
+            uint64_t t0 = GS_DRAW_LOG ? now_ns() : 0;
             GsVu1_Call(cmd == 0x17 ? -1 : (int)imm);
-            gDrawVuNs += now_ns() - t0;
+            if (GS_DRAW_LOG) { gDrawVuNs += now_ns() - t0; }
             break;
         }
         case 0x20: need = 1; break;
@@ -1414,6 +1414,14 @@ static const char *gs_mode(void) {
     return strcmp(m, "none") == 0 || strcmp(m, "off") == 0 || strcmp(m, "0") == 0 ? NULL : m;
 }
 
+/* What the setting "render_thread" is until the player says otherwise (F1 shows it too). With the low-end PC mode also at
+   30: on four slow cores a tick of a fight took 19 ms on one thread and 15 with its drawing on another. */
+int Gs_RenderThreadDefault(int interp) {
+    extern int Port_Setting(const char *name, int def);
+    extern int SDL_GetNumLogicalCPUCores(void);
+    return interp >= 2 || ((interp == 1 || Port_Setting("modest", 0) == 1) && SDL_GetNumLogicalCPUCores() >= 4);
+}
+
 static int render_thread_wanted(void) {
     extern int Port_Setting(const char *name, int def);
     extern int SDL_GetNumLogicalCPUCores(void);
@@ -1425,7 +1433,7 @@ static int render_thread_wanted(void) {
     int interp = getenv("BT3_INTERP") != NULL ? atoi(getenv("BT3_INTERP")) : Port_Setting("interp", 0);
     /* (2026-12) With "60" too, on four logical processors or more: the fight's step and its two pictures take turns on
        one core otherwise, and a tick was left out whenever they did not fit. */
-    int want = e != NULL ? atoi(e) != 0 : Port_Setting("render_thread", interp >= 2 || (interp == 1 && SDL_GetNumLogicalCPUCores() >= 4)) != 0;
+    int want = e != NULL ? atoi(e) != 0 : Port_Setting("render_thread", Gs_RenderThreadDefault(interp)) != 0;
 #ifdef __APPLE__
     want = 0;
 #endif
@@ -1502,6 +1510,7 @@ void Port_GsGifChannel(uint32_t addr, uint32_t qwc, int chain) {
     }
 }
 
+uint64_t gGsNetWaitAll; /* the time spent waiting for the other player since the start (gs_draw.c modest_watch) */
 /* Carries out a source-chain transfer on VIF1 that starts at `tadr` (PS2 address = host address). */
 void Port_GsVif1Chain(uint32_t tadr, int tte) {
     static uint64_t next, start, sum, worst, sumGame, sumList, sumTex, sumPipe, sumEnd, perMin = ~0ull, perMax;
@@ -1516,6 +1525,10 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         return;
     }
     tChain = now_ns();
+    {
+        extern uint64_t gPortNetWaitNs;
+        gGsNetWaitAll += gPortNetWaitNs; /* (set to 0 below, with every tick) */
+    }
     if (sThreaded) {
         extern void GsGpu_InterpHurry(int on); /* gs_draw.c: the next list is here: the tick's real picture at once */
         GsGpu_InterpHurry(1);
