@@ -817,8 +817,12 @@ s32 PortRs_Input(s32 n, s32 pad) {
                 Snd_PlaySe(1, Rs_Random(n) ? 1 : 7);
             }
         } else if (hit & PADG_CIRCLE) {
-            Snd_PlaySe(1, 2);
-            if (s->replace) { /* (the place keeps the one it had) */
+            /* a ranked match is not left by a press too many, only by closing the game: both copies went to the main menu, both
+               reported "quit" and the one whose report came first lost it, whoever had pressed (v46 .. v57.1) */
+            s32 stay = Port_NetRanked() && !s->replace && PortRs_Count(n) == 0;
+            Snd_PlaySe(1, stay ? 7 : 2);
+            if (stay) {
+            } else if (s->replace) { /* (the place keeps the one it had) */
                 s->replace = 0;
                 s->slot = PortRs_Count(n);
             } else if (PortRs_Count(n) > 0) {
