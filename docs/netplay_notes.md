@@ -827,6 +827,10 @@ socket the match will use, and the local network address with that socket's port
 address of the other every 200 ms (the joiner its greeting, the host an empty "knock", `T_PUNCH`): a router lets a
 packet in from where one has just gone out to. The address that answers is the one the match uses.
 
+**Other ways** (`net_reach.c`, PAL port v57.1), when that stays silent for three seconds: many ports tried at once, for a router that gives every line a port of
+its own, and the router asked to open the match's port (UPnP; `net_upnp=0` turns it off). See PROGRESS.md, "two more ways to meet". Testing builds:
+`BT3_TEST_STUN=<port>,<port>` and `BT3_TEST_IGD=<url>` name stand-ins on this computer; `BT3_NO_UPNP` never asks a router.
+
 **The relay** (`net_relay.c`), for pairs whose routers do not allow that. Only the host uses it: it asks Cloudflare's
 TURN service for a relayed address and posts it with its others (`relay=ip:port`); for the joiner it is one more
 address, tried when the direct ones have been silent for three seconds. What arrives there reaches the host

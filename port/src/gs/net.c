@@ -73,6 +73,7 @@ enum { NET_VERSION = 21, IN_HEAD = 44 }; /* 21 (PAL port v49, 2026-12-19): the p
 static int sVersionBad; /* the other side answered with another version */
 static const uint32_t kVersion = NET_VERSION;
 #include "net_ranked.h"
+#include "net_reach.h"
 void Port_LobbyCancel(void);
 const char *Port_NetNameGet(void);
 void NetIo_End(int why, const char *note);
@@ -4387,6 +4388,7 @@ void Port_NetSessionEnd(void) {
         return;
     }
     Match_Cancel(); /* (a host's room kept for spectators is given up) */
+    Reach_Close();
     Relay_Close(sSock);
     if (sSock >= 0) {
         closesocket(sSock);
@@ -4493,6 +4495,17 @@ int Port_LobbyRelayed(void) { return sCodeVia; }
 static struct sockaddr_in sCodeAddr[MATCH_ADDRS];
 static char sCodeText[8], sCodeError[256];
 static uint64_t sCodeSince;
+/* (v57.1) The match goes on with another line than the one the search began with (net_reach.c): the first is kept until the search,
+   which still knows it, has ended. */
+static int sFirstSock = -1;
+
+static void reach_stop(void) {
+    Reach_Stop();
+    if (sFirstSock >= 0) {
+        closesocket(sFirstSock);
+        sFirstSock = -1;
+    }
+}
 
 const char *Port_LobbyCode(void) { return sCodeText; }
 const char *Port_LobbyError(void) { return sCodeError; }
@@ -4566,6 +4579,7 @@ int Port_LobbyStart(int host, const char *address, int port) {
         closesocket(sHandSock);
         sHandSock = -1;
     }
+    reach_stop();
     if (sSock >= 0) {
         closesocket(sSock);
     }
@@ -4814,6 +4828,8 @@ void Port_LobbyCancel(void) {
         Match_Cancel();
         sCodeMode = 0;
     }
+    reach_stop();
+    Reach_Close();
     Relay_Close(sSock);
     if (sSock >= 0) {
         closesocket(sSock);
@@ -4886,8 +4902,9 @@ static void lobby_knock_from(const struct sockaddr_in *from) {
         }
         known |= i != sCodeRelay && from->sin_addr.s_addr == sCodeAddr[i].sin_addr.s_addr;
     }
-    if (known && sCodeAddrs < MATCH_ADDRS) {
-        sCodeAddr[sCodeAddrs++] = *from;
+    if (known) {
+        /* (v57.1: with many lines knocking, more ports than there is room for: the last one heard is the one that goes on) */
+        sCodeAddr[sCodeAddrs < MATCH_ADDRS ? sCodeAddrs++ : MATCH_ADDRS - 1] = *from;
         sLobbyLast = 0;
         fprintf(stderr, "bt3: net: the other side knocks from another port than the one it told: answered there\n");
     }
@@ -5041,6 +5058,21 @@ int Port_LobbyPoll(void) {
         net_send(hello, sizeof(hello), &sPeer);
         sLobbyLast = now;
     }
+    if (sCodeMode && sLobbyRole != 3 && sCodeAddrs > 0 && now - sCodeSince > REACH_QUIET_MS * 1000000ull) {
+        /* (v57.1) neither router lets the other side in: other ways are tried beside the direct one (net_reach.c) */
+        int line = Reach_Tick(sSock, &sCodeAddr[0], now, &from);
+        if (line >= 0) {
+            struct sockaddr_in local;
+            socklen_t len = sizeof(local);
+            sFirstSock = sSock;
+            sSock = line;
+            if (getsockname(sSock, (struct sockaddr *)&local, &len) == 0) {
+                sCodeLocalPort = ntohs(local.sin_port);
+            }
+            lobby_knock_from(&from);
+            sLobbyLast = 0;
+        }
+    }
     while ((n = net_recv(pkt, (int)sizeof(pkt), &from)) >= 8) {
         uint32_t magic, type;
         memcpy(&magic, pkt, 4);
@@ -5048,7 +5080,7 @@ int Port_LobbyPoll(void) {
         if (magic != MAGIC) {
             continue;
         }
-        if (type == T_PUNCH && sCodeMode && sLobbyRole != 1) {
+        if (type == T_PUNCH && sCodeMode) { /* (v57.1: the host too: the one who joins knocks from many lines) */
             lobby_knock_from(&from);
             continue;
         }
@@ -5243,6 +5275,7 @@ void Port_LobbyLaunch(void) {
             sLobbyPort = sCodeLocalPort; /* the host's session listens where the lobby did */
         }
     }
+    reach_stop(); /* (the router's port stays open: Port_NetSessionEnd) */
     if (Port_SessionCan()) {
         Port_SessionRequest(sLobbyRole, sLobbyAddr, sLobbyPort); /* the game's thread makes the change at its next blank */
         return;
@@ -5416,6 +5449,7 @@ int NetIo_Open(int port) {
 }
 
 void NetIo_Close(void) {
+    Reach_Close();
     Relay_Close(sSock);
     if (sSock >= 0) {
         closesocket(sSock);

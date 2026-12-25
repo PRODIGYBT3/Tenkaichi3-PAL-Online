@@ -36,6 +36,8 @@
 #define MATCH_URL_DEFAULT "https://odd-surf-0af7.bt3decomp.workers.dev"
 #include "net_match.h"
 #include "../port_release.h"
+#include "../port_test.h"
+#include "net_reach.h"
 #include "net_relay.h"
 #include "net_sign.h"
 
@@ -434,7 +436,7 @@ static int json_peer(const char *json, MatchStatus *st) {
 
 /* ---- STUN (RFC 5389): one question, "which address do you see me under?" ---- */
 
-static int stun_ask(int sock, const char *host, int port, char *out, size_t size) {
+static int stun_ask(int sock, const char *host, int port, char *out, size_t size, int asks) {
     struct addrinfo hints, *res = NULL;
     uint8_t req[20], pkt[512];
     char portText[8];
@@ -453,7 +455,7 @@ static int stun_ask(int sock, const char *host, int port, char *out, size_t size
     for (i = 8; i < 20; i++) {
         req[i] = (uint8_t)SDL_rand(256);
     }
-    for (tries = 0; tries < 3 && !STOPPED(); tries++) {
+    for (tries = 0; tries < asks && !STOPPED(); tries++) {
         int waited;
         sendto(sock, (const char *)req, sizeof(req), 0, res->ai_addr, (int)res->ai_addrlen);
         for (waited = 0; waited < 500; waited += 10) {
@@ -532,8 +534,22 @@ static int SDLCALL match_thread(void *arg) {
         }
     }
     name[n] = '\0';
-    if (!stun_ask(sM.sock, "stun.cloudflare.com", 3478, pub, sizeof(pub))) {
-        stun_ask(sM.sock, "stun.l.google.com", 19302, pub, sizeof(pub));
+    {
+        const char *host[2] = {"stun.cloudflare.com", "stun.l.google.com"}, *test = Port_TestEnv("BT3_TEST_STUN"); /* (testing: "<port>,<port>" on this computer) */
+        int port[2] = {3478, 19302};
+        char other[64] = "";
+        if (test != NULL) {
+            host[0] = host[1] = "127.0.0.1";
+            SDL_sscanf(test, "%d,%d", &port[0], &port[1]);
+        }
+        if (!stun_ask(sM.sock, host[0], port[0], pub, sizeof(pub), 3)) {
+            stun_ask(sM.sock, host[1], port[1], pub, sizeof(pub), 3);
+            Reach_KindSet(-1);
+        } else if (sM.role != 4 && sM.role != 5) {
+            /* (v57.1) the second one is asked too, once: another port there means a router that gives every line a port of its
+               own, which the other side's router does not let in (net_reach.c) */
+            Reach_KindSet(stun_ask(sM.sock, host[1], port[1], other, sizeof(other), 1) ? SDL_strcmp(other, pub) != 0 : -1);
+        }
     }
     lan_address(sM.localPort, lan, sizeof(lan));
     if (STOPPED()) {
@@ -542,6 +558,10 @@ static int SDLCALL match_thread(void *arg) {
     SDL_LockMutex(sM.lock);
     SDL_strlcpy(sM.st.self, pub, sizeof(sM.st.self));
     SDL_UnlockMutex(sM.lock);
+    if (sM.role != 4) { /* (v57.1) the router lets the match's port in, if it opens ports by request; meanwhile the search goes on */
+        const char *colon = SDL_strrchr(pub, ':');
+        Reach_Open(sM.localPort, colon != NULL ? SDL_atoi(colon + 1) : sM.localPort);
+    }
     /* (no public address found: the Worker's view of this machine's address with the local port is tried in its
        place, below, once the Worker has said what it sees) */
     SDL_snprintf(addrs, sizeof(addrs), "%s%s%s%s%s%s%s", pub[0] ? "\"" : "", pub, pub[0] ? "\"" : "", pub[0] && lan[0] ? "," : "", lan[0] ? "\"" : "", lan,
