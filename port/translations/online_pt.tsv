@@ -739,6 +739,61 @@ S T A G E   %d   O F   %d	C E N Á R I O   %d   D E   %d
 Update %s is ready	Atualização %s pronta
 It is downloaded and checked. Restart the game to install it? Your saves, your account and your settings are not touched.	Já foi baixada e verificada. Reiniciar o jogo para instalá-la? Seus saves, sua conta e suas configurações não são alterados.
 Restart now	Reiniciar agora
+Check for updates	Procurar atualizações
+Check now	Procurar agora
+Checking...	Procurando...
+Checking... %d s	Procurando... %d s
+Asking GitHub for the newest version.	Perguntando ao GitHub pela última versão.
+just now	agora mesmo
+%d s ago	há %d s
+New public one: %s	Pública nova: %s
+Checked %s. Your own build is not changed by itself: it is updated by hand.	Verificado %s. Sua edição própria não muda sozinha: é atualizada à mão.
+Up to date	Você tem a última
+Checked %s: the newest version is %s.	Verificado %s: a última versão é a %s.
+No answer	GitHub não responde
+Could not check: %s.	Não foi possível procurar: %s.
+Could not check: %s. It is tried again in %d s.	Não foi possível procurar: %s. Tenta de novo em %d s.
+New version: %s	Há uma nova: %s
+It is downloaded when the online session ends.	Baixa sozinha ao terminar a partida online.
+Cut off: on in %d s	Cortou: segue em %d s
+Downloading %s: %d%%	Baixando %s: %d%%
+Verifying...	Verificando...
+Restart, install %s	Reiniciar e instalar %s
+Installing...	Instalando...
+Check again	Procurar de novo
+the secure connection was refused: check this PC's date and time	a conexão segura foi recusada: veja a data e a hora do PC
+no internet, or the antivirus or the firewall does not let the game out	não há internet, ou o antivírus ou o firewall não deixa o jogo sair
+too many questions from your connection	perguntas demais da sua conexão
+error %d	erro %d
+GitHub does not answer.	O GitHub não responde.
+An update is ready.	Há uma atualização pronta.
+There is a new public version.	Há uma versão pública nova.
+You have the newest version.	Você tem a última versão.
+Update %s cannot install itself: F1 says why	A atualização %s não pode se instalar sozinha: o F1 diz por quê
+Update %s could not be downloaded: it is tried again by itself (F1)	A atualização %s não pôde ser baixada: tenta de novo sozinha (F1)
+Update %s could not be installed: F1 says why	A atualização %s não pôde ser instalada: o F1 diz por quê
+Could not check for updates: GitHub does not answer (F1)	Não foi possível procurar atualizações: o GitHub não responde (F1)
+The download of %s was cut off at %d%%: it goes on in %d s	O download da %s cortou em %d%%: segue sozinho em %d s
+It is tried again in %d s.	Tenta de novo sozinha em %d s.
+An update is being installed: the game restarts now.	Uma atualização está sendo instalada: o jogo reinicia agora.
+An update is being downloaded: online play is back when it is ready (F1).	Uma atualização está sendo baixada: o jogo online volta quando ela estiver pronta (F1).
+This copy is not a release's folder (no Tenkaichi3Decomp.dat beside the program): update it by hand.	Esta pasta não é a de uma versão baixada (falta Tenkaichi3Decomp.dat junto ao programa): instale a nova à mão.
+The program is not named Tenkaichi3Decomp.exe: give it that name again and it updates itself.	O programa mudou de nome: volte a chamá-lo Tenkaichi3Decomp.exe e ele se atualiza sozinho.
+The game's folder cannot be written to: move it elsewhere, the desktop for one, and start it from there. (%s)	O Windows não deixa gravar na pasta do jogo: mova-a para a Área de Trabalho, por exemplo, e abra-o de lá. (%s)
+This build has no update key: it cannot install updates itself. Download the release by hand.	Esta cópia não pode instalar atualizações: baixe a nova à mão.
+The release has no file for this system: download it by hand.	Falta à versão nova o arquivo deste sistema: baixe-a à mão.
+The release is not signed, so the game will not install it. Download it by hand.	A versão nova não está assinada e o jogo não a instala: baixe-a à mão.
+The release's signature (Tenkaichi3Decomp-windows-x64.zip.sig) could not be downloaded or read. Try again later.	Não houve conexão com o GitHub para baixá-la.
+The download could not be written: is the disk full?	Não foi possível gravar o download: veja se há espaço no disco.
+The download was cut off at %d MB of %d. What came is kept.	O download cortou em %d MB de %d. O que foi baixado fica guardado.
+The downloaded archive could not be read back.	Não foi possível ler o que foi baixado: veja se o antivírus o removeu.
+The download is damaged: it is not the file GitHub lists. Try again later.	O download chegou danificado: procure atualizações de novo.
+The archive's signature is NOT valid: it was not signed with this game's release key, so nothing was installed.	A assinatura do download NÃO é a deste jogo, então nada foi instalado.
+The downloaded archive could not be kept in the update folder.	Não foi possível guardar o download na pasta «update».
+The download could not be started.	Não foi possível começar o download.
+The downloaded archive could not be read again, or it changed since it was checked. Nothing was changed.	O que foi baixado não está como foi verificado, então nada foi mudado.
+%s Everything was put back: this version goes on as it was.	O Windows não deixou mudar os arquivos do jogo: feche outras cópias abertas e veja se o antivírus impede. Tudo ficou como estava. (%s)
+The install could not be started.	Não foi possível começar a instalar.
 Later	Mais tarde
 An update is ready. Restart now, or later.	Há uma atualização pronta. Reiniciar agora ou mais tarde.
 Update %s available. F1 to update.	Há uma atualização: %s (F1)
@@ -1679,8 +1734,8 @@ Fuerza de la vibración	Força da vibração
 La de este mando.	A deste controle.
 Velocidad del juego	Velocidade do jogo
 Solo sin conexión. 100 % es la del juego; 114 %, la de competición.	Só offline. 100 % é a do jogo; 114 %, a de competição.
-Actualizaciones automáticas	Atualizações automáticas
-Al empezar descarga la versión nueva y pregunta antes de instalarla.	Ao iniciar, baixa a versão nova e pergunta antes de instalar.
+Buscar actualizaciones	Procurar atualizações
+Mira ahora mismo si hay una versión nueva, la descarga y pregunta antes de instalarla. Al abrir el juego también se busca sola.	Verifica agora mesmo se há uma versão nova, baixa e pergunta antes de instalar. Ao abrir o jogo também procura sozinho.
 Saltar los logos	Pular os logos
 Desde el próximo arranque.	A partir da próxima vez que abrir.
 Saltar el vídeo inicial	Pular o vídeo inicial

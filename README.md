@@ -25,7 +25,9 @@ Necesitas Windows 10 u 11 de 64 bits y una tarjeta gráfica con Vulkan (si no lo
 
 Al empezar, el juego mira si aquí hay una versión nueva. Si la hay, la descarga en segundo plano, comprueba su firma y te
 pregunta si quieres reiniciar para instalarla. No reinicia por su cuenta ni en mitad de una partida en línea, y no toca tus
-partidas guardadas, tu cuenta, tus ajustes, tu música ni tus texturas. Se apaga en F1 > Otros.
+partidas guardadas, tu cuenta, tus ajustes, tu música ni tus texturas. Si la descarga se corta, sigue desde donde quedó.
+
+En F1 > Otros, **Buscar actualizaciones** mira en ese momento si hay una versión nueva y enseña cómo va; si algo falla, dice qué.
 
 Si tienes una versión anterior a la primera publicada aquí, instala esta a mano una vez: copia los archivos nuevos encima de los
 antiguos.

@@ -2141,7 +2141,7 @@ If the number is higher than this program's:
   `https://github.com/<repo>/releases/latest` in the browser (`SDL_OpenURL`).
 Nothing is downloaded or installed by the game. Updating is copying the new files over the old ones.
 
-F1, Misc (a tab of its own, the seventh): "Check for updates" (setting `update_check`, on by default) turns the request off. It is not made under the
+F1, Misc (a tab of its own, the seventh): "Check for updates" is a button since v57.3 (it asks at once; the setting `update_check` is gone). At start it is not made under the
 offscreen or dummy video drivers (test runs). `BT3_UPDATE_CHECK=1` / `0` overrides both. (From the release after 0.1.38.9
 the game also installs updates: see "Automatic updates" below; `BT3_UPDATE_LATEST` is gone.) `PORT_UPDATE_REPO` (port_release.h) names the repository: a fork that
 publishes its own releases changes it, or its players are told of this repository's.
@@ -4282,6 +4282,17 @@ newest release's tag as dotted numbers (`update_sign.c`): 0.1.38.7 < 0.1.38.9 < 
 two to four numbers (`v0.1.39-rc1`) is never offered. The old check compared only `PORT_RELEASE` (0.1.38), so patch
 releases were never announced ("the newest release is 0.1.38, this is 0.1.38" to a 0.1.38.7 player). `PORT_RELEASE`
 is still what the matchmaking service is told.
+
+**When it does not go (v57.3).** Two friends' games stayed on 0.56.0 without a word: the updater asked once per start and
+gave up in silence. Now: (1) no answer from the API (it allows 60 questions an hour to each public address, which many
+homes may share: 403): the releases page is asked, `github.com/<repo>/releases/latest`, whose address points to the
+newest tag and has no such limit; the archive and its `.sig` are then at their usual address and the signature is the
+check. (2) No answer at all: asked again after 20 s, 1, 3 and 10 minutes, and said over the menu once. (3) A download cut
+off: up to five tries in a row that bring nothing (2 to 20 s apart), each from where the last ended (`Range`), then later
+again by itself; what came stays in `update/<zip>.part`, with the signature of its archive in `<zip>.part.txt`, and the
+next start goes on with it. Something put together from pieces that fails the check is downloaded once more in one. (4)
+F1 > Misc, "Check for updates": asks when pressed and shows it live on its row (searching, percentage, cut off, ready to
+restart, why not). A "dev" build only tells which the newest public one is. (5) Every reason in the menu's language.
 
 **The flow.**
 1. Four seconds after the settings window is ready, one GET of `api.github.com/repos/<repo>/releases/latest`

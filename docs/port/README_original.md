@@ -109,8 +109,8 @@ from the start (a Vulkan driver that starts but is incomplete, as on Intel Ivy B
 `BT3_GPU_API=gl ./Tenkaichi3Decomp-setup`, and the same for `./Tenkaichi3Decomp`. The setup also runs without a
 window: `./Tenkaichi3Decomp-setup --install <disc image>`.
 
-**Updates.** Once per start the game asks GitHub for the newest release (F1 > Misc > "Check for updates" turns that
-off). A newer one is announced over the main menu; F1 has Update now, Later and What's new. The download runs while
+**Updates.** At every start the game asks GitHub for the newest release (F1 > Misc > "Check for updates" asks at
+once). A newer one is announced over the main menu; F1 has Update now, Later and What's new. The download runs while
 you play, its signature is checked, and "Restart now" replaces the program's files (the old ones are kept as `.old`
 until the next start, and put back if anything fails) and starts the new version. Updating by hand, by copying the
 new files over the old ones, works as before. The in-game updater is based on PR #107 by JosephLlacchua.

@@ -3,13 +3,17 @@
  * in-game download with its progress, miniz to unpack, the rename trick, the restart), with the player's choice of
  * when, and the checks, on top.
  *
- *   1. A few seconds after start (gs/ui.cpp, unless "Check for updates" is off) one GET of the repository's newest
+ *   1. A few seconds after start (gs/ui.cpp), and when F1's "Check for updates" is pressed, one GET of the repository's newest
  *      published release (api.github.com .../releases/latest; drafts and pre-releases are not it). Its tag is compared
  *      with this build's full number (PORT_VERSION, generated from the release workflow's tag: "0.1.38.9"; a local
  *      build is "dev" and is never offered anything). Nothing is sent but the request itself.
+ *      (v57.3) No answer from there (it answers 60 questions an hour to each public address, and many homes share one):
+ *      the releases page is asked, which points to the newest one and has no such limit. Nor there: asked again later.
  *   2. Newer: the main menu and the online screens say so; F1 has Update now, Later and What's new (the release's
  *      notes). Update now downloads this system's zip into update/ beside the program, in a thread, while the game
  *      goes on; no new online session starts meanwhile (Update_BlocksOnline).
+ *      (v57.3) A download that is cut off goes on from where it was, several times and also at the next start: what came
+ *      stays in update/ (<zip>.part) with the signature of the archive it belongs to beside it (<zip>.part.txt).
  *   3. The zip is checked: its size and SHA-256 against what GitHub lists for it, and its Ed25519 signature (the
  *      .sig beside it in the release, made by the release workflow with the private key) against the public key
  *      compiled in (port/src/update_key.h; Monocypher, gs/update_crypto.c). A release without a .sig, or a build
@@ -33,9 +37,11 @@
  * HTTPS as the rest of the port has it (gs/net_match.c): WinHTTP on Windows, the system's curl library on Linux, and
  * failing those the `curl` program (BT3_MATCH_CURL=1 asks for the program).
  * Testing: BT3_UPDATE_API=<http://host:port> asks there instead of https://api.github.com (a local stand-in that
- * serves .../releases/latest and the files it names); BT3_UPDATE_FAIL_AT=<n> makes the n-th swap of step b fail.
+ * serves /repos/<repository>/releases/latest and the files it names, and /<repository>/releases/latest in place of
+ * the page); BT3_UPDATE_FAIL_AT=<n> makes the n-th swap of step b fail.
  */
 #include <SDL3/SDL.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,6 +59,7 @@
 #include "../port_release.h"
 #include "../update_key.h"
 
+extern const char *Port_L(const char *es, const char *en); /* tbo_text.c */
 int UpdCrypto_Check(const uint8_t sig[64], const uint8_t pub[32], const uint8_t *msg, size_t size); /* update_crypto.c */
 
 /* miniz (port/third_party/miniz, MIT): only its reading of zips, from memory */
@@ -87,11 +94,13 @@ typedef struct {
 static struct {
     SDL_Mutex *lock;
     SDL_AtomicInt state, busy;
-    char latest[32], page[256], why[512], cannot[256];
+    char latest[32], page[256], why[512], cannot[512];
     char *notes;
     Asset zip, sig;
     int canInstall;
-    char root[1024], work[1100], part[1200], file[1200], sha[65];
+    int answer, code, again; /* (net_update.h, UpdateStatus) */
+    Uint64 tryAt;            /* the download was cut off: when it goes on (0: it is going) */
+    char root[1024], work[1100], part[1200], info[1210], file[1200], sha[65];
     long long got;
     Uint64 gotAt;
 } sU;
@@ -111,11 +120,23 @@ static void unlock(void) {
     SDL_UnlockMutex(sU.lock);
 }
 
-static void fail(const char *why) {
+/* It did not go: why, for the player in their language and for the log in English (the same numbers in both).
+   `again`: for want of a connection. */
+static void fail(int again, const char *es, const char *en, ...) {
+    char text[512];
+    va_list args;
+    va_start(args, en);
+    SDL_vsnprintf(text, sizeof(text), en, args);
+    va_end(args);
+    fprintf(stderr, "bt3: update: %s\n", text);
+    va_start(args, en);
+    SDL_vsnprintf(text, sizeof(text), Port_L(es, en), args);
+    va_end(args);
     lock();
-    SDL_strlcpy(sU.why, why, sizeof(sU.why));
+    SDL_strlcpy(sU.why, text, sizeof(sU.why));
+    sU.again = again;
+    sU.tryAt = 0;
     unlock();
-    fprintf(stderr, "bt3: update: %s\n", why);
     SDL_SetAtomicInt(&sU.state, UPD_FAILED);
 }
 
@@ -124,22 +145,62 @@ static const char *api_base(void) {
     return b != NULL && b[0] != '\0' ? b : "https://api.github.com";
 }
 
+static const char *page_base(void) {
+    const char *b = SDL_getenv("BT3_UPDATE_API");
+    return b != NULL && b[0] != '\0' ? b : "https://github.com";
+}
+
 /* ---- HTTP GET, into memory or into a file ---- */
 typedef struct {
-    SDL_IOStream *io; /* a file, or */
-    char *buf;        /* memory (NUL-terminated), at most `max` bytes */
-    size_t len, cap, max;
-    int bad;
+    const char *path; /* a file: gone on with from its end, if it has something; or */
+    char *buf;        /* memory (NUL-terminated), at most `max` bytes; or */
+    char *where;      /* neither: only where the answer points to (a redirect that is not followed) */
+    size_t len, cap, max, whereSize;
+    SDL_IOStream *io;
+    long long from, at, total; /* the file: what it had, what it has, what the answer says the whole is (0: it does not) */
+    int bad;          /* it could not be written, or it is more than `max` */
+    int again;        /* what the file has cannot be gone on with: from zero */
+    int status, err;  /* the answer's number, or the system's error when there was none */
 } Sink;
+
+static long long file_size(const char *path) {
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE ? (long long)info.size : 0;
+}
+
+/* The file, once the answer is one to be written: after what it has, or from its beginning. */
+static int sink_open(Sink *s, int after) {
+    if (s->path == NULL) {
+        return 1;
+    }
+    s->io = SDL_IOFromFile(s->path, after ? "ab" : "wb");
+    if (s->io == NULL) {
+        s->bad = 1;
+        return 0;
+    }
+    s->at = after ? s->from : 0;
+    if (s->total > 0) { /* (the page does not say the size: the progress needs it) */
+        lock();
+        if (sU.zip.size == 0) {
+            sU.zip.size = s->total;
+        }
+        unlock();
+    }
+    return 1;
+}
 
 static int sink_put(Sink *s, const void *data, size_t n) {
     if (s->bad) {
         return 0;
     }
-    if (s->io != NULL) {
+    if (s->path != NULL) {
+        if (s->io == NULL && !sink_open(s, s->from > 0)) {
+            return 0;
+        }
         if (SDL_WriteIO(s->io, data, n) != n) {
             s->bad = 1;
         }
+        s->at += (long long)n;
         return !s->bad;
     }
     if (s->len + n + 1 > s->max) {
@@ -169,7 +230,7 @@ static int sink_put(Sink *s, const void *data, size_t n) {
 #ifdef _WIN32
 /* Windows: WinHTTP (redirects, as GitHub's downloads make, are followed by itself). */
 static int http_native(const char *url, int json, Sink *s) {
-    wchar_t *wurl = NULL, host[256], path[2048], extra[2048], full[4096];
+    wchar_t *wurl = NULL, host[256], path[2048], extra[2048], full[4096], head[1024];
     URL_COMPONENTS uc;
     HINTERNET ses = NULL, con = NULL, req = NULL;
     DWORD status = 0, len = sizeof(status), got = 0;
@@ -194,36 +255,70 @@ static int http_native(const char *url, int json, Sink *s) {
         ses = WinHttpOpen(L"Tenkaichi3Decomp", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     }
     if (ses != NULL) {
-        WinHttpSetTimeouts(ses, 15000, 15000, 30000, 60000);
+        int quick = json || s->where != NULL; /* (the player may be looking at "Searching...") */
+        WinHttpSetTimeouts(ses, quick ? 8000 : 15000, quick ? 8000 : 15000, quick ? 10000 : 30000, quick ? 15000 : 60000);
         con = WinHttpConnect(ses, host, uc.nPort, 0);
     }
     if (con != NULL) {
         req = WinHttpOpenRequest(con, L"GET", full, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                  uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0);
     }
+    head[0] = 0;
+    if (json) {
+        wcscpy(head, L"Accept: application/vnd.github+json");
+    } else if (s->from > 0) {
+        _snwprintf(head, 1024, L"Range: bytes=%lld-", s->from);
+    }
+    if (req != NULL && s->where != NULL) {
+        DWORD never = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+        WinHttpSetOption(req, WINHTTP_OPTION_REDIRECT_POLICY, &never, sizeof(never));
+    }
     if (req != NULL &&
-        WinHttpSendRequest(req, json ? L"Accept: application/vnd.github+json" : WINHTTP_NO_ADDITIONAL_HEADERS, json ? (DWORD)-1 : 0,
-                           WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+        WinHttpSendRequest(req, head[0] ? head : WINHTTP_NO_ADDITIONAL_HEADERS, head[0] ? (DWORD)-1 : 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
         WinHttpReceiveResponse(req, NULL)) {
         WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &len, WINHTTP_NO_HEADER_INDEX);
-        if (status == 200) {
+        s->status = (int)status;
+        len = sizeof(head) - sizeof(head[0]);
+        memset(head, 0, sizeof(head));
+        if (s->where != NULL) {
+            if (status >= 300 && status < 400 && WinHttpQueryHeaders(req, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX, head, &len, WINHTTP_NO_HEADER_INDEX)) {
+                ok = WideCharToMultiByte(CP_UTF8, 0, head, -1, s->where, (int)s->whereSize, NULL, NULL) > 0;
+            }
+        } else if (status == 200 || (status == 206 && s->from > 0)) {
+            long long first = 0, last = 0, whole = 0;
             ok = 1;
-            for (;;) {
+            if (status == 200) {
+                if (WinHttpQueryHeaders(req, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_HEADER_NAME_BY_INDEX, head, &len, WINHTTP_NO_HEADER_INDEX)) {
+                    s->total = _wtoi64(head);
+                }
+            } else if (WinHttpQueryHeaders(req, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_HEADER_NAME_BY_INDEX, head, &len, WINHTTP_NO_HEADER_INDEX) &&
+                       swscanf(head, L"bytes %lld-%lld/%lld", &first, &last, &whole) >= 2 && first == s->from) {
+                s->total = whole;
+            } else { /* (not the piece that was asked for) */
+                s->again = 1;
+                ok = 0;
+            }
+            ok = ok && sink_open(s, status == 206);
+            while (ok) {
                 if (!WinHttpReadData(req, chunk, sizeof(chunk), &got)) {
+                    s->err = (int)GetLastError();
                     ok = 0; /* (cut off) */
+                } else if (got == 0) {
                     break;
-                }
-                if (got == 0) {
-                    break;
-                }
-                if (!sink_put(s, chunk, got)) {
+                } else if (!sink_put(s, chunk, got)) {
                     ok = 0;
-                    break;
                 }
             }
+            if (ok && s->path != NULL && s->total > 0 && s->at != s->total) { /* (cut off, and nobody says so) */
+                ok = 0;
+            }
         } else {
+            s->again = status == 416;
             fprintf(stderr, "bt3: update: %s answered %lu\n", url, (unsigned long)status);
         }
+    } else {
+        s->err = (int)GetLastError();
+        fprintf(stderr, "bt3: update: %s: no connection (error %d)\n", url, s->err);
     }
     if (req != NULL) { WinHttpCloseHandle(req); }
     if (con != NULL) { WinHttpCloseHandle(con); }
@@ -271,6 +366,9 @@ static int http_native(const char *url, int json, Sink *s) {
             freeall = (freeall_fn)SDL_LoadFunction(lib, "curl_slist_free_all");
         }
     }
+    if (s->where != NULL) { /* (the program's: http_program) */
+        return 0;
+    }
     if (init == NULL || setopt == NULL || perform == NULL || cleanup == NULL || append == NULL || freeall == NULL || (h = init()) == NULL) {
         return 0;
     }
@@ -287,6 +385,9 @@ static int http_native(const char *url, int json, Sink *s) {
         list = append(NULL, "Accept: application/vnd.github+json");
         setopt(h, 10023 /* CURLOPT_HTTPHEADER */, list);
     }
+    if (s->from > 0) {
+        setopt(h, 30116 /* CURLOPT_RESUME_FROM_LARGE */, (int64_t)s->from);
+    }
     setopt(h, 20011 /* CURLOPT_WRITEFUNCTION */, curl_write);
     setopt(h, 10001 /* CURLOPT_WRITEDATA */, s);
     rc = perform(h);
@@ -295,27 +396,32 @@ static int http_native(const char *url, int json, Sink *s) {
         freeall(list);
     }
     if (rc != 0) {
+        s->err = rc;
+        s->again = rc == 33 || rc == 36; /* (no pieces there) */
         fprintf(stderr, "bt3: update: %s: curl error %d\n", url, rc);
     }
     return rc == 0 && !s->bad;
 }
 #endif
 
-/* The `curl` program (Windows 10 and later have curl.exe): into the file `path`, or its output into memory. */
-static int http_program(const char *url, int json, const char *path, Sink *s) {
-    const char *args[24];
-    int n = 0, code = -1;
+/* The `curl` program (Windows 10 and later have curl.exe). */
+static int http_program(const char *url, int json, Sink *s) {
+    const char *args[32];
+    char from[32];
+    int n = 0, code = -1, quick = json || s->where != NULL;
+    size_t got = 0;
+    char *data;
     SDL_Process *p;
 #ifdef _WIN32
     args[n++] = "curl.exe";
 #else
     args[n++] = "curl";
 #endif
-    args[n++] = "-sfL";
+    args[n++] = s->where != NULL ? "-sf" : "-sfL";
     args[n++] = "--connect-timeout";
-    args[n++] = "20";
+    args[n++] = quick ? "8" : "20";
     args[n++] = "-y";
-    args[n++] = "60";
+    args[n++] = quick ? "15" : "60";
     args[n++] = "-Y";
     args[n++] = "100";
     args[n++] = "-A";
@@ -324,68 +430,82 @@ static int http_program(const char *url, int json, const char *path, Sink *s) {
         args[n++] = "-H";
         args[n++] = "Accept: application/vnd.github+json";
     }
-    if (path != NULL) {
+    if (s->where != NULL) {
         args[n++] = "-o";
-        args[n++] = path;
+#ifdef _WIN32
+        args[n++] = "NUL";
+#else
+        args[n++] = "/dev/null";
+#endif
+        args[n++] = "-w";
+        args[n++] = "%{redirect_url}";
+    } else if (s->path != NULL) {
+        if (s->from > 0) {
+            SDL_snprintf(from, sizeof(from), "%lld", s->from);
+            args[n++] = "-C";
+            args[n++] = from;
+        }
+        args[n++] = "-o";
+        args[n++] = s->path;
+        args[n++] = "-w";
+        args[n++] = "%{http_code}";
     }
     args[n++] = url;
     args[n] = NULL;
-    p = SDL_CreateProcess(args, path == NULL);
+    p = SDL_CreateProcess(args, true);
     if (p == NULL) {
         return 0;
     }
-    if (path == NULL) {
-        size_t got = 0;
-        void *data = SDL_ReadProcess(p, &got, &code);
-        if (data != NULL) {
-            if (code != 0 || !sink_put(s, data, got)) {
-                code = code != 0 ? code : -1;
-            }
-            SDL_free(data);
-        }
-    } else {
-        SDL_WaitProcess(p, true, &code);
+    data = (char *)SDL_ReadProcess(p, &got, &code);
+    if (data == NULL) {
+        code = code != 0 ? code : -1;
+    } else if (s->where != NULL) {
+        SDL_strlcpy(s->where, data, s->whereSize);
+    } else if (s->path != NULL) {
+        s->status = SDL_atoi(data);
+        s->at = file_size(s->path);
+        s->again = s->status == 416 || code == 33 || code == 36; /* (no pieces there) */
+    } else if (code == 0 && !sink_put(s, data, got)) {
+        code = -1;
     }
+    SDL_free(data);
     SDL_DestroyProcess(p);
     return code == 0;
 }
 
-/* GET `url` into the file `path`, or (path NULL) into *mem (NUL-terminated, SDL_free it; at most `max` bytes). */
-static int http_get(const char *url, int json, const char *path, char **mem, size_t *memLen, size_t max) {
-    Sink s;
-    int ok = 0;
+/* GET `url` into what `s` names. Into memory: s->buf (SDL_free it), when it went well. */
+static int http_get(const char *url, int json, Sink *s) {
+    int way, ok = 0;
 
-    memset(&s, 0, sizeof(s));
-    s.max = max;
-    if (SDL_getenv("BT3_MATCH_CURL") == NULL) {
-        if (path != NULL) {
-            s.io = SDL_IOFromFile(path, "wb");
+    for (way = SDL_getenv("BT3_MATCH_CURL") != NULL; way < 2 && !ok; way++) {
+        s->io = NULL;
+        s->len = 0;
+        s->bad = s->again = 0;
+        s->from = s->at = s->path != NULL ? file_size(s->path) : 0;
+        ok = way == 0 ? http_native(url, json, s) : http_program(url, json, s);
+        if (s->io != NULL && !SDL_CloseIO(s->io)) {
+            s->bad = 1;
         }
-        if (path == NULL || s.io != NULL) {
-            ok = http_native(url, json, &s);
+        s->io = NULL;
+        ok = ok && !s->bad;
+        if (s->again && s->path != NULL) {
+            SDL_RemovePath(s->path);
         }
-        if (s.io != NULL && !SDL_CloseIO(s.io)) {
-            ok = 0;
+        if (s->bad || (s->status >= 300 && !s->again)) { /* (the disk; or an answer: another way would have the same) */
+            break;
         }
-        s.io = NULL;
+    }
+    if (ok && s->path == NULL && s->where == NULL && s->buf == NULL) {
+        s->buf = (char *)SDL_calloc(1, 1);
+        ok = s->buf != NULL;
     }
     if (!ok) {
-        SDL_free(s.buf);
-        memset(&s, 0, sizeof(s));
-        s.max = max;
-        ok = http_program(url, json, path, &s);
+        SDL_free(s->buf);
+        s->buf = NULL;
+        lock();
+        sU.code = s->status >= 300 ? s->status : s->err;
+        unlock();
     }
-    if (ok && path == NULL) {
-        if (s.buf == NULL) {
-            s.buf = (char *)SDL_calloc(1, 1);
-        }
-        *mem = s.buf;
-        if (memLen != NULL) {
-            *memLen = s.len;
-        }
-        return *mem != NULL;
-    }
-    SDL_free(s.buf);
     return ok;
 }
 
@@ -618,19 +738,22 @@ static int folder_ready(char *why, size_t size) {
 
     SDL_snprintf(path, sizeof(path), "%s" GAME_DAT, sU.root);
     if (!is_file(path)) {
-        SDL_snprintf(why, size, "This copy is not a release's folder (no " GAME_DAT " beside the program): update it by hand.");
+        SDL_snprintf(why, size, "%s", Port_L("Esta carpeta no es la de una versi\xc3\xb3n descargada (falta " GAME_DAT " junto al programa): instala la nueva a mano.",
+                                             "This copy is not a release's folder (no " GAME_DAT " beside the program): update it by hand."));
         return 0;
     }
     SDL_snprintf(path, sizeof(path), "%s" GAME_EXE, sU.root);
     if (!is_file(path)) {
-        SDL_snprintf(why, size, "The program is not named " GAME_EXE ": update it by hand.");
+        SDL_snprintf(why, size, "%s", Port_L("Al programa le cambiaron el nombre: vuelve a llamarlo " GAME_EXE ", \xc3\xa1" "brelo y se actualizar\xc3\xa1 solo.",
+                                             "The program is not named " GAME_EXE ": give it that name again and it updates itself."));
         return 0;
     }
     SDL_CreateDirectory(sU.work);
     SDL_snprintf(path, sizeof(path), "%swrite-test.tmp", sU.work);
     io = SDL_IOFromFile(path, "wb");
     if (io == NULL) {
-        SDL_snprintf(why, size, "The game's folder cannot be written to (%s): update it by hand.", sU.root);
+        SDL_snprintf(why, size, Port_L("Windows no deja escribir en la carpeta del juego: mu\xc3\xa9vela al Escritorio, por ejemplo, y \xc3\xa1" "brelo desde all\xc3\xad. (%s)",
+                                       "The game's folder cannot be written to: move it elsewhere, the desktop for one, and start it from there. (%s)"), sU.root);
         return 0;
     }
     SDL_CloseIO(io);
@@ -639,60 +762,108 @@ static int folder_ready(char *why, size_t size) {
 }
 
 /* ---- the check ---- */
+/* The newest release's tag by the releases page, whose address points to it. */
+static int newest_by_page(char *tag, size_t size) {
+    static const char at[] = "/releases/tag/";
+    char url[512], where[1024] = "";
+    const char *t;
+    size_t n;
+    Sink s;
+
+    memset(&s, 0, sizeof(s));
+    s.where = where;
+    s.whereSize = sizeof(where);
+    SDL_snprintf(url, sizeof(url), "%s/" PORT_UPDATE_REPO "/releases/latest", page_base());
+    if (!http_get(url, 0, &s) || (t = strstr(where, at)) == NULL) {
+        return 0;
+    }
+    t += sizeof(at) - 1;
+    n = strspn(t, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-_");
+    if (n == 0 || n >= size || t[n] != '\0') {
+        return 0;
+    }
+    memcpy(tag, t, n + 1);
+    return 1;
+}
+
+static void check_done(int answer, const char *tag) {
+    lock();
+    sU.answer = answer;
+    if (tag != NULL) {
+        SDL_strlcpy(sU.latest, tag[0] == 'v' || tag[0] == 'V' ? tag + 1 : tag, sizeof(sU.latest));
+        sU.code = 0;
+    }
+    unlock();
+}
+
 static int SDLCALL check_thread(void *arg) {
-    char url[512], tag[64], cannot[256] = "";
-    char *json = NULL, *notes;
-    size_t len = 0;
-    int cmp, can;
+    char url[512], tag[64], cannot[512] = "";
+    char *json, *notes = NULL;
+    int own = UpdateVer_Compare(PORT_VERSION, PORT_VERSION) == -2, cmp, can;
     uint8_t key[32];
     Asset zip, sig;
+    Sink s;
 
     (void)arg;
+    memset(&s, 0, sizeof(s));
+    s.max = JSON_MAX;
     SDL_snprintf(url, sizeof(url), "%s/repos/" PORT_UPDATE_REPO "/releases/latest", api_base());
-    if (!http_get(url, 1, NULL, &json, &len, JSON_MAX) || !js_string(js_get(json, "tag_name"), tag, sizeof(tag))) {
-        fprintf(stderr, "bt3: update check: no answer\n");
+    json = http_get(url, 1, &s) ? s.buf : NULL;
+    if (json == NULL || !js_string(js_get(json, "tag_name"), tag, sizeof(tag))) {
         SDL_free(json);
-        SDL_SetAtomicInt(&sU.state, UPD_NONE);
-        return 0;
+        json = NULL;
+        if (!newest_by_page(tag, sizeof(tag))) {
+            fprintf(stderr, "bt3: update check: no answer\n");
+            check_done(UPA_SILENT, NULL);
+            SDL_SetAtomicInt(&sU.state, UPD_NONE);
+            return 0;
+        }
+        fprintf(stderr, "bt3: update check: asked the releases page instead\n");
     }
-    cmp = UpdateVer_Compare(PORT_VERSION, tag);
+    cmp = UpdateVer_Compare(own ? PORT_RELEASE_NAME : PORT_VERSION, tag);
     fprintf(stderr, "bt3: update check: the newest release is %s, this is %s%s\n", tag, PORT_VERSION,
-            cmp == -1 ? ": an update is available" : cmp == -2 ? " (no update is offered)" : "");
-    if (cmp != -1) {
+            own ? " (a build of its own: only told)" : cmp == -1 ? ": an update is available" : cmp == -2 ? " (no update is offered)" : "");
+    check_done(cmp != -1 ? UPA_NEWEST : own ? UPA_OWN : UPA_NONE, tag);
+    if (cmp != -1 || own) {
+        if (!own) { /* (what an earlier update left half done is of no use now) */
+            SDL_RemovePath(sU.part);
+            SDL_RemovePath(sU.info);
+        }
         SDL_free(json);
         SDL_SetAtomicInt(&sU.state, UPD_NONE);
         return 0;
     }
-    notes = (char *)SDL_malloc(len + 1);
-    if (notes == NULL || !js_string(js_get(json, "body"), notes, len + 1)) {
-        if (notes != NULL) {
+    memset(&zip, 0, sizeof(zip));
+    memset(&sig, 0, sizeof(sig));
+    if (json != NULL) {
+        size_t len = strlen(json);
+        notes = (char *)SDL_malloc(len + 1);
+        if (notes != NULL && !js_string(js_get(json, "body"), notes, len + 1)) {
             notes[0] = '\0';
         }
+        js_asset(json, ASSET, &zip);
+        js_asset(json, ASSET ".sig", &sig);
+    } else { /* (by the page: where a release's files always are; the signature is the check of what comes) */
+        SDL_snprintf(zip.url, sizeof(zip.url), "%s/" PORT_UPDATE_REPO "/releases/download/%s/" ASSET, page_base(), tag);
+        SDL_snprintf(sig.url, sizeof(sig.url), "%s.sig", zip.url);
     }
-    js_asset(json, ASSET, &zip);
-    js_asset(json, ASSET ".sig", &sig);
-    can = 1;
-    if (can && !key_set(key)) {
-        can = 0;
-        SDL_strlcpy(cannot, "This build has no update key: it cannot install updates itself. Download the release by hand.", sizeof(cannot));
-    } else if (can && zip.url[0] == '\0') {
-        can = 0;
-        SDL_strlcpy(cannot, "The release has no " ASSET ": download it by hand.", sizeof(cannot));
-    } else if (can && sig.url[0] == '\0') {
-        can = 0;
-        SDL_strlcpy(cannot, "The release is not signed (no " ASSET ".sig), so the game will not install it. Download it by hand.", sizeof(cannot));
-    } else if (can && !folder_ready(cannot, sizeof(cannot))) {
-        can = 0;
+    can = 0;
+    if (!key_set(key)) {
+        SDL_strlcpy(cannot, Port_L("Esta copia no puede instalar actualizaciones: descarga la nueva a mano.",
+                                   "This build has no update key: it cannot install updates itself. Download the release by hand."), sizeof(cannot));
+    } else if (zip.url[0] == '\0') {
+        SDL_strlcpy(cannot, Port_L("A la versi\xc3\xb3n nueva le falta su archivo para este sistema: desc\xc3\xa1rgala a mano.", "The release has no file for this system: download it by hand."), sizeof(cannot));
+    } else if (sig.url[0] == '\0') {
+        SDL_strlcpy(cannot, Port_L("La versi\xc3\xb3n nueva no est\xc3\xa1 firmada y el juego no la instala: desc\xc3\xa1rgala a mano.",
+                                   "The release is not signed, so the game will not install it. Download it by hand."), sizeof(cannot));
+    } else {
+        can = folder_ready(cannot, sizeof(cannot));
     }
     if (!can) {
         fprintf(stderr, "bt3: update: %s\n", cannot);
     }
     lock();
-    {
-        const char *t = tag[0] == 'v' || tag[0] == 'V' ? tag + 1 : tag;
-        SDL_strlcpy(sU.latest, t, sizeof(sU.latest));
-    }
-    if (!js_string(js_get(json, "html_url"), sU.page, sizeof(sU.page)) || SDL_strncmp(sU.page, "https://", 8) != 0) {
+    if (json == NULL || !js_string(js_get(json, "html_url"), sU.page, sizeof(sU.page)) || SDL_strncmp(sU.page, "https://", 8) != 0) {
         SDL_snprintf(sU.page, sizeof(sU.page), "https://github.com/" PORT_UPDATE_REPO "/releases/latest");
     }
     SDL_free(sU.notes);
@@ -713,17 +884,19 @@ static void folders(void) {
         SDL_strlcpy(sU.root, base != NULL ? base : "./", sizeof(sU.root));
         SDL_snprintf(sU.work, sizeof(sU.work), "%supdate/", sU.root);
         SDL_snprintf(sU.part, sizeof(sU.part), "%s" ASSET ".part", sU.work);
+        SDL_snprintf(sU.info, sizeof(sU.info), "%s.txt", sU.part);
         SDL_snprintf(sU.file, sizeof(sU.file), "%s" ASSET, sU.work);
     }
 }
 
-void Update_Check(void) {
+void Update_Check(int asked) {
     SDL_Thread *t;
-    if (SDL_GetAtomicInt(&sU.state) != UPD_IDLE) {
+    int st = SDL_GetAtomicInt(&sU.state);
+    if (st != UPD_IDLE && st != UPD_NONE && st != UPD_AVAILABLE && st != UPD_FAILED) { /* (one is under way, or ready) */
         return;
     }
     folders();
-    if (UpdateVer_Compare(PORT_VERSION, PORT_VERSION) == -2) { /* a "dev" build: nothing to compare with */
+    if (!asked && UpdateVer_Compare(PORT_VERSION, PORT_VERSION) == -2) { /* a "dev" build: nothing to compare with */
         fprintf(stderr, "bt3: update check: this is a development build (%s): no updates are offered\n", PORT_VERSION);
         SDL_SetAtomicInt(&sU.state, UPD_NONE);
         return;
@@ -737,72 +910,187 @@ void Update_Check(void) {
     }
 }
 
+/* A new name for a file, or 0. (v57.3) An antivirus or the search indexer may have it open for a moment, just after it was
+   written above all: Windows does not rename it meanwhile, so it is tried for up to ten seconds. */
+static int move_file(const char *from, const char *to) {
+    int i;
+    for (i = 0; !SDL_RenamePath(from, to); i++) {
+        if (i >= 100 || !is_file(from)) {
+            return 0;
+        }
+        if (i == 0) {
+            fprintf(stderr, "bt3: update: waiting for %s (%s)\n", from, SDL_GetError());
+        }
+        SDL_Delay(100);
+    }
+    return 1;
+}
+
 /* ---- the download and its checks ---- */
-static int SDLCALL download_thread(void *arg) {
-    char why[512], hex[65], *sigText = NULL;
-    uint8_t sig[64], key[32];
+/* An archive on the disk, against what GitHub said of it (when it did) and its signature: 0 good, 1 it cannot be read,
+   2 damaged, 3 not signed with the release's key. `hex`: its SHA-256. */
+static int archive_check(const char *path, const Asset *zip, const uint8_t sig[64], char hex[65]) {
+    uint8_t key[32];
     size_t size = 0;
     void *data;
-    SDL_PathInfo info;
+    int r = 0, i;
+
+    for (i = 0; (data = SDL_LoadFile(path, &size)) == NULL; i++) { /* (move_file's reason) */
+        if (i >= 50 || !is_file(path)) {
+            return 1;
+        }
+        SDL_Delay(100);
+    }
+    UpdSha256_Hex(data, size, hex);
+    if ((zip->size > 0 && (long long)size != zip->size) || (zip->sha[0] != '\0' && SDL_strcasecmp(hex, zip->sha) != 0)) {
+        r = 2;
+    } else if (!key_set(key) || !UpdCrypto_Check(sig, key, (const uint8_t *)data, size)) {
+        r = 3;
+    }
+    SDL_free(data);
+    return r;
+}
+
+/* What an earlier download left: is it of this very archive (the one with this signature)? */
+static int part_is_of(const uint8_t sig[64]) {
+    uint8_t had[64];
+    char *text = (char *)SDL_LoadFile(sU.info, NULL);
+    int same = text != NULL && Upd_HexBytes(text, had, 64) && memcmp(had, sig, 64) == 0;
+    SDL_free(text);
+    return same;
+}
+
+static void part_mark(const uint8_t sig[64]) {
+    char text[130];
+    int i;
+    for (i = 0; i < 64; i++) {
+        SDL_snprintf(text + i * 2, 3, "%02x", sig[i]);
+    }
+    text[128] = '\n';
+    SDL_SaveFile(sU.info, text, 129);
+}
+
+/* Some seconds before the next try, which the windows count down. */
+static void wait_try(int seconds) {
+    lock();
+    sU.tryAt = SDL_GetTicks() + (Uint64)seconds * 1000;
+    unlock();
+    SDL_Delay((Uint32)seconds * 1000);
+    lock();
+    sU.tryAt = 0;
+    unlock();
+}
+
+#define DRY_MAX 5                                              /* tries in a row that bring (nearly) nothing: enough for now */
+static const int kWaits[DRY_MAX] = {2, 2, 5, 10, 20};          /* seconds before the next one */
+
+static int SDLCALL download_thread(void *arg) {
+    char hex[65];
+    uint8_t sig[64];
+    int dry, resumed = 0, r;
     Asset zip, sigAsset;
+    Sink s;
 
     (void)arg;
     lock();
     zip = sU.zip;
     sigAsset = sU.sig;
+    sU.got = 0;
     unlock();
     SDL_CreateDirectory(sU.work);
-    SDL_RemovePath(sU.part);
     fprintf(stderr, "bt3: update: downloading %s\n", zip.url);
-    if (!http_get(sigAsset.url, 0, NULL, &sigText, NULL, SIG_MAX) || !Upd_HexBytes(js_ws(sigText), sig, 64)) {
-        SDL_free(sigText);
-        fail("The release's signature (" ASSET ".sig) could not be downloaded or read. Try again later.");
-        return 0;
+    for (dry = 1;; dry++) { /* the signature */
+        memset(&s, 0, sizeof(s));
+        s.max = SIG_MAX;
+        if (http_get(sigAsset.url, 0, &s)) {
+            r = Upd_HexBytes(js_ws(s.buf), sig, 64);
+            SDL_free(s.buf);
+            if (r) {
+                break;
+            }
+        }
+        if (dry >= DRY_MAX) {
+            fail(1, "No hubo conexi\xc3\xb3n con GitHub para descargarla.", "The release's signature (" ASSET ".sig) could not be downloaded or read. Try again later.");
+            return 0;
+        }
+        wait_try(kWaits[dry]);
     }
-    SDL_free(sigText);
-    sU.got = 0;
-    /* (v54.2) the same archive of an earlier start, whose restart was left for later: not downloaded again (it is
-       checked below like a new one) */
-    if (zip.sha[0] != '\0' && SDL_GetPathInfo(sU.file, &info) && (long long)info.size == zip.size && UpdSha256_File(sU.file, hex) &&
-        SDL_strcasecmp(hex, zip.sha) == 0 && SDL_RenamePath(sU.file, sU.part)) {
+    /* (v54.2) the same archive of an earlier start, whose restart was left for later: not downloaded again */
+    if (file_size(sU.file) > 0 && archive_check(sU.file, &zip, sig, hex) == 0) {
         fprintf(stderr, "bt3: update: that archive is here already\n");
-    } else if (SDL_RemovePath(sU.file), !http_get(zip.url, 0, sU.part, NULL, NULL, 0)) {
-        SDL_RemovePath(sU.part);
-        fail("The download failed (no connection, or it was cut off). Try again later.");
-        return 0;
-    }
-    SDL_SetAtomicInt(&sU.state, UPD_VERIFYING);
-    if (!SDL_GetPathInfo(sU.part, &info) || (long long)info.size != zip.size) {
-        SDL_snprintf(why, sizeof(why), "The download is incomplete (%lld of %lld bytes). Try again later.", (long long)info.size, zip.size);
-        SDL_RemovePath(sU.part);
-        fail(why);
-        return 0;
-    }
-    data = SDL_LoadFile(sU.part, &size);
-    if (data == NULL) {
-        SDL_RemovePath(sU.part);
-        fail("The downloaded archive could not be read back.");
-        return 0;
-    }
-    UpdSha256_Hex(data, size, hex);
-    if (zip.sha[0] != '\0' && SDL_strcasecmp(hex, zip.sha) != 0) {
-        SDL_free(data);
-        SDL_RemovePath(sU.part);
-        fail("The download is damaged: its SHA-256 is not the one GitHub lists for it. Try again later.");
-        return 0;
-    }
-    if (!key_set(key) || !UpdCrypto_Check(sig, key, (const uint8_t *)data, size)) {
-        SDL_free(data);
-        SDL_RemovePath(sU.part);
-        fail("The archive's signature is NOT valid: it was not signed with this game's release key, so nothing was "
-             "installed. Download the release from its page only if you trust where it comes from.");
-        return 0;
-    }
-    SDL_free(data);
-    if (!SDL_RenamePath(sU.part, sU.file)) {
-        SDL_RemovePath(sU.part);
-        fail("The downloaded archive could not be kept in the update folder.");
-        return 0;
+    } else {
+        SDL_RemovePath(sU.file);
+        if (!part_is_of(sig)) {
+            SDL_RemovePath(sU.part);
+            part_mark(sig);
+        }
+        for (;;) {
+            for (dry = 0;;) {
+                long long had = file_size(sU.part), has;
+                int ok;
+                if (zip.size > 0 && had == zip.size) {
+                    break;
+                }
+                if (had > 0) {
+                    resumed = 1;
+                    fprintf(stderr, "bt3: update: going on with the download from %lld of %lld bytes\n", had, zip.size);
+                }
+                memset(&s, 0, sizeof(s));
+                s.path = sU.part;
+                ok = http_get(zip.url, 0, &s);
+                has = file_size(sU.part);
+                if (zip.size == 0) { /* (the page did not say it; the answer did) */
+                    lock();
+                    zip.size = sU.zip.size;
+                    unlock();
+                }
+                if (s.bad) {
+                    fail(0, "No se pudo guardar la descarga: mira si queda sitio en el disco.", "The download could not be written: is the disk full?");
+                    return 0;
+                }
+                if (ok && (zip.size == 0 || has == zip.size)) {
+                    break;
+                }
+                if (zip.size > 0 && has > zip.size) { /* (not that archive) */
+                    SDL_RemovePath(sU.part);
+                    has = 0;
+                }
+                dry = has - had >= 256 * 1024 ? 0 : dry + 1;
+                fprintf(stderr, "bt3: update: the download was cut off at %lld of %lld bytes (%d)\n", has, zip.size, s.status >= 300 ? s.status : s.err);
+                if (dry >= DRY_MAX) {
+                    fail(1, "La descarga se cort\xc3\xb3 en %d MB de %d. Lo descargado se guarda.", "The download was cut off at %d MB of %d. What came is kept.",
+                         (int)(has / 1000000), (int)(zip.size / 1000000));
+                    return 0;
+                }
+                wait_try(kWaits[dry]);
+            }
+            SDL_SetAtomicInt(&sU.state, UPD_VERIFYING);
+            r = archive_check(sU.part, &zip, sig, hex);
+            if (r == 0) {
+                break;
+            }
+            SDL_RemovePath(sU.part);
+            if (resumed && r != 1) { /* (made of pieces: once more, in one) */
+                fprintf(stderr, "bt3: update: what was put together is not the archive: from zero\n");
+                resumed = 0;
+                SDL_SetAtomicInt(&sU.state, UPD_DOWNLOADING);
+                continue;
+            }
+            if (r == 1) {
+                fail(0, "No se pudo leer lo descargado: mira si el antivirus lo ha quitado.", "The downloaded archive could not be read back.");
+            } else if (r == 2) {
+                fail(0, "La descarga lleg\xc3\xb3 da\xc3\xb1" "ada: vuelve a buscar actualizaciones.", "The download is damaged: it is not the file GitHub lists. Try again later.");
+            } else {
+                fail(0, "La firma de la descarga NO es la de este juego, as\xc3\xad que no se instal\xc3\xb3 nada.",
+                     "The archive's signature is NOT valid: it was not signed with this game's release key, so nothing was installed.");
+            }
+            return 0;
+        }
+        if (!move_file(sU.part, sU.file)) {
+            fail(0, "No se pudo guardar la descarga en la carpeta \xc2\xabupdate\xc2\xbb.", "The downloaded archive could not be kept in the update folder.");
+            return 0;
+        }
+        SDL_RemovePath(sU.info);
     }
     lock();
     SDL_strlcpy(sU.sha, hex, sizeof(sU.sha));
@@ -822,7 +1110,7 @@ void Update_Download(void) {
     SDL_SetAtomicInt(&sU.state, UPD_DOWNLOADING);
     t = SDL_CreateThread(download_thread, "bt3-update-get", NULL);
     if (t == NULL) {
-        fail("The download could not be started.");
+        fail(1, "No se pudo empezar la descarga.", "The download could not be started.");
     } else {
         SDL_DetachThread(t);
     }
@@ -832,11 +1120,19 @@ void Update_Status(UpdateStatus *out) {
     memset(out, 0, sizeof(*out));
     out->current = PORT_VERSION;
     out->state = SDL_GetAtomicInt(&sU.state);
-    if (out->state < UPD_AVAILABLE) {
-        return;
-    }
     lock();
     SDL_strlcpy(out->latest, sU.latest, sizeof(out->latest));
+    out->answer = sU.answer;
+    out->code = sU.code;
+    if (out->state < UPD_AVAILABLE) {
+        unlock();
+        return;
+    }
+    out->again = sU.again;
+    if (out->state == UPD_DOWNLOADING && sU.tryAt != 0) {
+        Uint64 now = SDL_GetTicks();
+        out->retryIn = sU.tryAt > now ? (int)((sU.tryAt - now + 999) / 1000) : 1;
+    }
     SDL_strlcpy(out->page, sU.page, sizeof(out->page));
     SDL_strlcpy(out->why, sU.why, sizeof(out->why));
     SDL_strlcpy(out->cannot, sU.cannot, sizeof(out->cannot));
@@ -846,9 +1142,8 @@ void Update_Status(UpdateStatus *out) {
     if (out->state == UPD_DOWNLOADING) { /* how far: the file's size (whichever way it is downloaded), now and then */
         Uint64 now = SDL_GetTicks();
         if (now - sU.gotAt >= 250) {
-            SDL_PathInfo info;
             sU.gotAt = now;
-            sU.got = SDL_GetPathInfo(sU.part, &info) ? (long long)info.size : 0;
+            sU.got = file_size(sU.part);
         }
         out->got = sU.got;
     } else if (out->state >= UPD_VERIFYING) {
@@ -867,8 +1162,10 @@ int Update_BlocksOnline(void) {
 }
 
 const char *Update_OnlineNote(void) {
-    return SDL_GetAtomicInt(&sU.state) >= UPD_READY ? "An update is ready: online play is off until it is installed (F1 > Restart now)."
-                                                     : "An update is being downloaded: online play is off until it is installed.";
+    return SDL_GetAtomicInt(&sU.state) >= UPD_INSTALLING
+               ? Port_L("Se est\xc3\xa1 instalando una actualizaci\xc3\xb3n: el juego se reinicia ahora.", "An update is being installed: the game restarts now.")
+               : Port_L("Se est\xc3\xa1 descargando una actualizaci\xc3\xb3n: el juego en l\xc3\xadnea vuelve cuando est\xc3\xa9 lista (F1).",
+                        "An update is being downloaded: online play is back when it is ready (F1).");
 }
 
 /* ---- the install: the rename trick ---- */
@@ -1031,10 +1328,13 @@ static int make_dirs(const char *rel, char (*made)[512], int *count, int max) {
 }
 
 static int write_file(const char *path, const void *data, size_t size, unsigned mode) {
-    SDL_IOStream *io = SDL_IOFromFile(path, "wb");
-    int ok;
-    if (io == NULL) {
-        return 0;
+    SDL_IOStream *io;
+    int ok, i;
+    for (i = 0; (io = SDL_IOFromFile(path, "wb")) == NULL; i++) { /* (one a failed install left, still open: move_file's reason) */
+        if (i >= 50 || !is_file(path)) {
+            return 0;
+        }
+        SDL_Delay(100);
     }
     ok = SDL_WriteIO(io, data, size) == size;
     ok = SDL_CloseIO(io) && ok;
@@ -1057,7 +1357,7 @@ static void undo(Item *items, int count, char (*made)[512], int madeCount) {
         if (items[i].swapped) {
             if (items[i].existed) { /* the new file goes, the old one comes back */
                 SDL_RemovePath(path);
-                if (!SDL_RenamePath(old, path)) {
+                if (!move_file(old, path)) {
                     fprintf(stderr, "bt3: update: could NOT put back %s (it is %s.old): %s\n", items[i].rel, items[i].rel, SDL_GetError());
                 }
             } else {
@@ -1096,7 +1396,8 @@ static int SDLCALL install_thread(void *arg) {
     memset(&zip, 0, sizeof(zip));
     if (zipData == NULL || SDL_strcasecmp(hex, sU.sha) != 0 || !mz_zip_reader_init_mem(&zip, zipData, zipSize, 0)) {
         SDL_free(zipData);
-        fail("The downloaded archive could not be read again, or it changed since it was checked. Nothing was changed.");
+        fail(0, "Lo descargado ya no est\xc3\xa1 como se comprob\xc3\xb3, as\xc3\xad que no se cambi\xc3\xb3 nada.",
+             "The downloaded archive could not be read again, or it changed since it was checked. Nothing was changed.");
         return 0;
     }
     /* the plan: what the zip has, where it goes */
@@ -1207,14 +1508,14 @@ static int SDLCALL install_thread(void *arg) {
         }
         if (it->existed) {
             SDL_RemovePath(other); /* (one left by an update before, if the cleanup could not take it) */
-            if (!SDL_RenamePath(path, other)) {
+            if (!move_file(path, other)) {
                 SDL_snprintf(why, sizeof(why), "%s could not be renamed (%s).", it->rel, SDL_GetError());
                 break;
             }
         }
         it->swapped = 1;
         path_of(other, sizeof(other), it->rel, ".new");
-        if (!SDL_RenamePath(other, path)) {
+        if (!move_file(other, path)) {
             SDL_snprintf(why, sizeof(why), "%s could not be put in place (%s).", it->rel, SDL_GetError());
             break;
         }
@@ -1223,8 +1524,8 @@ static int SDLCALL install_thread(void *arg) {
     if (why[0] != '\0') {
         undo(items, count, made, madeCount);
         fprintf(stderr, "bt3: update: install failed, everything put back: %s\n", why);
-        SDL_strlcat(why, " Everything was put back: this version goes on as it was.", sizeof(why));
-        fail(why);
+        fail(0, "Windows no dej\xc3\xb3 cambiar los archivos del juego: cierra otras copias abiertas y mira si el antivirus lo impide. Todo qued\xc3\xb3 como estaba. (%s)",
+             "%s Everything was put back: this version goes on as it was.", why);
         return 0;
     }
     /* done: the .old files to remove at the next start, and what to say then */
@@ -1257,7 +1558,7 @@ void Update_Install(void) {
     SDL_SetAtomicInt(&sU.state, UPD_INSTALLING);
     t = SDL_CreateThread(install_thread, "bt3-update-install", NULL);
     if (t == NULL) {
-        fail("The install could not be started.");
+        fail(0, "No se pudo empezar a instalar.", "The install could not be started.");
     } else {
         SDL_DetachThread(t);
     }
@@ -1301,7 +1602,9 @@ void Update_Cleanup(void) {
     size_t size = 0, kept = 0;
 
     folders();
-    SDL_RemovePath(sU.part);
+    if (!is_file(sU.info)) { /* (what a cut download left stays, to go on with it) */
+        SDL_RemovePath(sU.part);
+    }
     SDL_snprintf(path, sizeof(path), "%scleanup.txt", sU.work);
     data = (char *)SDL_LoadFile(path, &size);
     keep = data != NULL ? (char *)SDL_malloc(size + 1) : NULL;

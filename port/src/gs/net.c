@@ -117,6 +117,7 @@ extern void Port_UiBanner(const char *text, int ms); /* ui.cpp: a line in the mi
 extern void Gs_HoldFrame(void);                      /* gs_draw.c: the last picture again, with that line on it */
 extern const char *MenuTranslation_PortText(const char *id);
 extern const char *Port_L(const char *es, const char *en);
+extern int Port_MenuLang(void); /* tbo_text.c: 0 Spanish, 1 English, 2 Portuguese */
 int Port_NetRanked(void);
 extern const char *Port_Pt(const char *text); /* tbo_text.c: in Portuguese while that is the menu's language */
 static void session_hold(void);
@@ -4554,6 +4555,9 @@ const char *Port_OnlineBlocked(void) {
     const char *t;
     if (!Update_BlocksOnline()) {
         return NULL;
+    }
+    if (Port_MenuLang() != 1) { /* (the catalogue below has it in English alone) */
+        return Update_OnlineNote();
     }
     t = MenuTranslation_PortText("update/online_off"); /* (menu_translation.h: PORT_TEXT_UPDATE_ONLINE_OFF) */
     return t != NULL && t[0] != '\0' ? t : Update_OnlineNote();

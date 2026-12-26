@@ -6,10 +6,10 @@
 #define PORT_RELEASE 139
 /* The public release this source goes with, shown in the settings window by a build without a number of its own ("dev").
    Raised by hand with each release. */
-#define PORT_RELEASE_NAME "0.57.2"
+#define PORT_RELEASE_NAME "0.57.3"
 /* (The full number of a release, 0.1.38.9, is PORT_VERSION: generated from the release's tag by port/tools/undefined.py
    into port_version.h; a local build is "dev".)
-   Where releases are published: the game asks GitHub for the newest one once per start and can install it
+   Where releases are published: the game asks GitHub for the newest one at every start and can install it
    (gs/net_update.c, "Check for updates") and opens this repository's release page from the settings window. A fork that publishes
    its own releases names its own repository here. */
 #define PORT_UPDATE_REPO "PRODIGYBT3/Tenkaichi3-PAL-Online"

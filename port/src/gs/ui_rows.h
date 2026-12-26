@@ -54,7 +54,7 @@ static const RowText kRows[] = {
     {"Vibration", "Vibración", "La vibración del juego en el mando de este jugador.", 4},
     {"Strength", "Fuerza de la vibración", "La de este mando.", 4},
     {"Game speed", "Velocidad del juego", "Solo sin conexión. 100 % es la del juego; 114 %, la de competición.", 5},
-    {"Check for updates", "Actualizaciones automáticas", "Al empezar descarga la versión nueva y pregunta antes de instalarla.", 6},
+    {"Check for updates", "Buscar actualizaciones", "Mira ahora mismo si hay una versión nueva, la descarga y pregunta antes de instalarla. Al abrir el juego también se busca sola.", 6},
     {"Skip logos", "Saltar los logos", "Desde el próximo arranque.", 6},
     {"Skip intro video", "Saltar el vídeo inicial", "Desde el próximo arranque.", 6},
     {"Skip copyright page", "Saltar la página legal", "Desde el próximo arranque.", 6},
@@ -164,6 +164,13 @@ static Box line(const char *label, float controlW, int key) {
     o.press = ImGui::InvisibleButton("##row", ImVec2(w, h), ImGuiButtonFlags_EnableNav);
     if (key >= 0) IMGUI_TEST_ENGINE_ITEM_INFO(o.id, name, g.LastItemData.StatusFlags | ImGuiItemStatusFlags_Checkable | (key ? ImGuiItemStatusFlags_Checked : 0));
     else IMGUI_TEST_ENGINE_ITEM_INFO(o.id, name, g.LastItemData.StatusFlags); // (the screen reader's: ui_a11y.cpp)
+    // (v57.3) the row a section opens on is lit, but ImGui activates nothing until the arrows have been used once
+    if (!o.press && sHot == o.id && g.NavId == o.id && !g.NavCursorVisible && g.ActiveId == 0 && !(g.CurrentItemFlags & ImGuiItemFlags_Disabled) &&
+        (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) || ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
+         ImGui::IsKeyPressed(ImGuiKey_NavGamepadActivate, false))) {
+        o.press = true;
+        ImGui::SetNavCursorVisible(true);
+    }
     if (ImGui::IsItemFocused() && sNavSeen != o.id) { // (the keyboard or the controller came to it)
         sNavSeen = o.id;
         if (sHot != o.id) sound(0);
@@ -266,6 +273,39 @@ static bool Checkbox(const char *label, bool *v) {
     if (*at > 0.05f) dl->AddCircleFilled(ImVec2(kx, cy), r * 1.05f, ImGui::GetColorU32(IM_COL32(120, 255, 170, (int)(70 * *at))));
     dl->AddCircleFilled(ImVec2(kx, cy), r * 0.76f, ImGui::GetColorU32(*v ? IM_COL32(236, 255, 242, 255) : IM_COL32(160, 148, 198, 255)));
     return changed;
+}
+
+// something to do: its name on the left; on the right how it stands, `part` (0..1) of it filled. The classic window has
+// a button, with `act` in place of its name (NULL: its name), and beside it how it stands, unless that is what it does.
+static bool Button(const char *label, const char *state, float part = -1.0f, const char *act = NULL, bool aside = true) {
+    if (!sOn) {
+        const RowText *t = find(label);
+        char id[192];
+        SDL_snprintf(id, sizeof(id), "%s###%s", act != NULL ? act : Port_L(t != NULL ? t->es : label, label), label);
+        bool hit = ImGui::Button(id);
+        if (aside) {
+            ImGui::SameLine();
+            ImGui::TextUnformatted(state);
+        }
+        return hit;
+    }
+    float f = ImGui::GetFontSize(), w = f * 13.0f, avail = ImGui::GetContentRegionAvail().x;
+    if (w > avail * 0.5f) w = avail * 0.5f;
+    Box o = line(label, w, -1);
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    float cy = (o.a.y + o.b.y) * 0.5f, h = f * 1.5f, round = sStone ? 3.0f : h * 0.5f;
+    ImVec2 a(o.a.x, cy - h * 0.5f), b(o.x1, cy + h * 0.5f);
+    ImVec4 col = ImGui::ColorConvertU32ToFloat4(ink(o));
+    dl->AddRectFilled(a, b, ImGui::GetColorU32(ImVec4(col.x, col.y, col.z, o.hot ? 0.16f : 0.12f)), round);
+    if (part >= 0.0f) {
+        dl->PushClipRect(a, ImVec2(a.x + (b.x - a.x) * ImSaturate(part), b.y), true);
+        dl->AddRectFilled(a, b, ImGui::GetColorU32(ImVec4(col.x, col.y, col.z, 0.34f)), round);
+        dl->PopClipRect();
+    }
+    dl->AddRect(a, b, ImGui::GetColorU32(ImVec4(col.x, col.y, col.z, 0.75f)), round, 0, ImMax(1.0f, f * 0.07f));
+    middle(o, a.x + f * 0.5f, b.x - f * 0.5f, state);
+    if (o.press) sound(1);
+    return o.press;
 }
 
 static bool SliderInt(const char *label, int *v, int lo, int hi, const char *fmt = "%d", ImGuiSliderFlags flags = 0) {

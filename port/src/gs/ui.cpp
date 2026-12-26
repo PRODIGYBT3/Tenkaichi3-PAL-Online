@@ -1754,14 +1754,19 @@ static void effects_tab(PortVideo &v) {
 
 // ---- the automatic update (gs/net_update.c) ----
 // (Based on PR #107 by JosephLlacchua: the in-game download, its progress bar, the restart into the new version.)
-// A few seconds after start the newest published release is asked of GitHub, unless "Check for updates" is off. If it
+// A few seconds after start, and when "Check for updates" is pressed, the newest published release is asked of GitHub. If it
 // is newer than this build (its full number: 0.1.38.9; a local "dev" build is offered nothing): a line over the main
 // menu and the online screens, and at the top of this window Update now / Later / What's new. Update now downloads
 // and checks it in the background; Restart now (never during an online session) installs it over the folder and
 // starts the new version. Later: no line over the menus until the next start.
 // Not when nobody is looking (the offscreen and dummy video drivers); BT3_UPDATE_CHECK=1 / 0 says otherwise.
 // BT3_UPDATE_AUTO=1 (testing) presses Update now and Restart now by itself.
-static int sUpdCheck = -1;   // the setting; -1 not read yet
+// (v57.3) No answer, or a download cut off: tried again by itself, later each time, and said over the menu.
+static int sUpdTries;        // tries by itself since the last that went well
+static Uint64 sUpdAgainAt;   // ... and when the next is
+static int sUpdSeen = UPD_IDLE; // the state the last picture saw
+static Uint64 sUpdSince2;    // since when it is in it
+static bool sUpdMine;        // the player pressed the button: how it ends is read out
 static bool sUpdAsked;       // the check was started (or decided against)
 static Uint64 sUpdSince;     // when the game was first ready (the check waits a few seconds after it)
 static bool sUpdLater;       // "Later": no line over the menus for the rest of this run
@@ -1882,17 +1887,64 @@ static bool upd_searching(void) { // a ranked rival is looked for, or found
     return v.state == RK_SEARCH || v.state == RK_OFFER || v.state == RK_CONNECT || v.state == RK_PLAY;
 }
 
+static bool upd_own(void) { return strcmp(Update_Version(), "dev") == 0; }
+
+// Why GitHub gave no answer, for the player.
+static const char *upd_code(int code) {
+    static char line[200];
+    switch (code) {
+    case 12175: case 12037: case 12038: case 12045: // (WinHTTP: the secure connection was refused)
+        return Port_L("la conexi\xc3\xb3n segura fue rechazada: mira la fecha y la hora del PC", "the secure connection was refused: check this PC's date and time");
+    case 12007: case 12029: case 12002: case 12030: case 12152: case 0:
+        return Port_L("no hay internet, o el antivirus o el cortafuegos no deja salir al juego", "no internet, or the antivirus or the firewall does not let the game out");
+    case 403: case 429:
+        return Port_L("demasiadas preguntas desde tu conexi\xc3\xb3n", "too many questions from your connection");
+    default:
+        SDL_snprintf(line, sizeof(line), Port_L("error %d", "error %d"), code);
+        return line;
+    }
+}
+
+static void upd_check(int asked) {
+    sUpdSeen = UPD_CHECKING; // (an answer may come before the next picture)
+    sUpdSince2 = SDL_GetTicks();
+    Update_Check(asked);
+}
+
 // (v54.2) A newer release is downloaded by itself, and once it is ready its player is asked.
 static void upd_by_itself(void) {
-    static bool got, asked;
+    static const int kAgain[] = {20, 60, 180, 600}; // seconds
+    static bool asked;
     UpdateStatus u;
     int mode = Port_GameMode();
-    if (sUpdCheck == 0 || (got && asked && !sUpdAsk)) return;
+    Uint64 now = SDL_GetTicks();
+    bool busy = upd_online() || upd_searching();
     Update_Status(&u);
-    if (u.state == UPD_AVAILABLE && u.canInstall && !got && !upd_online() && !upd_searching()) {
-        got = true;
+    bool silent = u.state == UPD_NONE && u.answer == UPA_SILENT, broken = u.state == UPD_FAILED && u.again && u.canInstall;
+    if (u.state != sUpdSeen) {
+        sUpdSeen = u.state;
+        sUpdSince2 = now;
+        if (silent || broken) {
+            sUpdAgainAt = now + (Uint64)kAgain[sUpdTries < 3 ? sUpdTries : 3] * 1000;
+            sUpdTries++;
+        } else if (u.state == UPD_NONE || u.state == UPD_READY) {
+            sUpdTries = 0;
+        }
+        if (sUpdMine && (u.state == UPD_NONE || u.state == UPD_READY || u.state == UPD_FAILED)) {
+            sUpdMine = false;
+            PortA11y_Say(silent ? Port_L("GitHub no responde.", "GitHub does not answer.") : u.state == UPD_READY ? Port_L("Hay una actualizaci\xc3\xb3n lista.", "An update is ready.") :
+                         u.state == UPD_FAILED ? u.why : u.answer == UPA_OWN ? Port_L("Hay una versi\xc3\xb3n p\xc3\xba" "blica nueva.", "There is a new public version.") :
+                         Port_L("Tienes la \xc3\xbaltima versi\xc3\xb3n.", "You have the newest version."), 1);
+        }
+    }
+    if (u.state == UPD_AVAILABLE && u.canInstall && !busy) {
         Update_Download();
-    } else if (u.state == UPD_READY && !asked && got && (mode == 4 || mode == 80) && !sOpen && !sQuit && !sChat && !sMini && !upd_online() && !upd_searching()) {
+    } else if (broken && !busy && now >= sUpdAgainAt) {
+        sUpdSeen = UPD_CHECKING;
+        Update_Download();
+    } else if (silent && !busy && !upd_own() && now >= sUpdAgainAt) {
+        upd_check(0);
+    } else if (u.state == UPD_READY && !asked && (mode == 4 || mode == 80) && !sOpen && !sQuit && !sChat && !sMini && !busy) {
         asked = true;
         sUpdAsk = true;
         sUpdPick = 0;
@@ -1903,10 +1955,12 @@ static void upd_by_itself(void) {
     }
 }
 
+static int upd_again_in(void) { // seconds to the next try by itself
+    Uint64 now = SDL_GetTicks();
+    return sUpdAgainAt > now ? (int)((sUpdAgainAt - now + 999) / 1000) : 0;
+}
+
 static void update_tick(void) {
-    if (sUpdCheck < 0) {
-        sUpdCheck = Port_Setting("update_check", 1) != 0;
-    }
     if (!sReady) {
         return;
     }
@@ -1942,8 +1996,8 @@ static void update_tick(void) {
             const char *drv = SDL_GetCurrentVideoDriver(), *env = SDL_getenv("BT3_UPDATE_CHECK");
             bool seen = drv == NULL || (SDL_strcmp(drv, "offscreen") != 0 && SDL_strcmp(drv, "dummy") != 0);
             sUpdAsked = true;
-            if (env != NULL ? SDL_atoi(env) != 0 : (sUpdCheck != 0 && seen)) {
-                Update_Check();
+            if (env != NULL ? SDL_atoi(env) != 0 : seen) {
+                upd_check(0);
             }
         }
     }
@@ -1970,7 +2024,17 @@ static void update_line(char *out, size_t size) {
     }
     Update_Status(&u);
     if (u.state == UPD_AVAILABLE && !sUpdLater) {
-        SDL_snprintf(out, size, Port_L("Hay una actualizaci\xc3\xb3n: %s (F1)", "Update %s available. F1 to update."), u.latest);
+        if (u.canInstall) SDL_snprintf(out, size, Port_L("Hay una actualizaci\xc3\xb3n: %s (F1)", "Update %s available. F1 to update."), u.latest);
+        else SDL_snprintf(out, size, Port_L("La actualizaci\xc3\xb3n %s no se puede instalar sola: F1 dice por qu\xc3\xa9", "Update %s cannot install itself: F1 says why"), u.latest);
+    } else if (u.state == UPD_FAILED && !sUpdLater) {
+        if (u.again) SDL_snprintf(out, size, Port_L("La actualizaci\xc3\xb3n %s no se pudo descargar: se reintenta sola (F1)", "Update %s could not be downloaded: it is tried again by itself (F1)"), u.latest);
+        else SDL_snprintf(out, size, Port_L("La actualizaci\xc3\xb3n %s no se pudo instalar: F1 dice por qu\xc3\xa9", "Update %s could not be installed: F1 says why"), u.latest);
+    } else if (u.state == UPD_NONE && u.answer == UPA_SILENT && sUpdTries >= 2 && !upd_own()) { // (once, and only when it goes on)
+        static Uint64 from;
+        if (from == 0) from = SDL_GetTicks();
+        if (SDL_GetTicks() - from < 10000) SDL_strlcpy(out, Port_L("No se pudo buscar actualizaciones: GitHub no responde (F1)", "Could not check for updates: GitHub does not answer (F1)"), size);
+    } else if (u.state == UPD_DOWNLOADING && u.retryIn > 0) {
+        SDL_snprintf(out, size, Port_L("La descarga de la %s se cort\xc3\xb3 en el %d%%: sigue sola en %d s", "The download of %s was cut off at %d%%: it goes on in %d s"), u.latest, upd_percent(u), u.retryIn);
     } else if (u.state == UPD_DOWNLOADING || u.state == UPD_VERIFYING) {
         SDL_snprintf(out, size, Port_L("Descargando la actualizaci\xc3\xb3n %s: %d%%", "Downloading update %s: %d%%"), u.latest, upd_percent(u));
     } else if (u.state == UPD_READY) {
@@ -1996,6 +2060,9 @@ static void update_panel(void) {
     // the line that says where it stands
     if (u.state == UPD_AVAILABLE) {
         ImGui::TextColored(gold, Port_L("Hay una versi\xc3\xb3n nueva: %s (tienes la %s).", "Update %s available (this is %s)."), u.latest, u.current);
+    } else if (u.state == UPD_DOWNLOADING && u.retryIn > 0) {
+        ImGui::TextColored(gold, Port_L("La descarga de la %s se cort\xc3\xb3 en el %d%%: sigue sola en %d s", "The download of %s was cut off at %d%%: it goes on in %d s"), u.latest, upd_percent(u), u.retryIn);
+        ImGui::ProgressBar((float)upd_percent(u) / 100.0f, ImVec2(-1.0f, 0.0f), "");
     } else if (u.state == UPD_DOWNLOADING) {
         ImGui::TextColored(gold, Port_L("Descargando la %s: %d%% (%.1f de %.1f MB). Puedes seguir jugando.", "Downloading %s: %d%% (%.1f of %.1f MB). You can go on playing."), u.latest, upd_percent(u), (double)u.got / 1e6,
                            (double)u.total / 1e6);
@@ -2010,6 +2077,7 @@ static void update_panel(void) {
     } else if (u.state == UPD_FAILED) {
         ImGui::PushStyleColor(ImGuiCol_Text, red);
         ImGui::TextWrapped(Port_L("La actualizaci\xc3\xb3n a la %s no se instal\xc3\xb3: %s", "The update to %s was not installed: %s"), u.latest, u.why);
+        if (u.again) ImGui::TextWrapped(Port_L("Se reintenta sola en %d s.", "It is tried again in %d s."), upd_again_in());
         ImGui::PopStyleColor();
     }
     // the buttons
@@ -2081,23 +2149,81 @@ static void update_panel(void) {
     ImGui::Separator();
 }
 
+// (v57.3) "Check for updates": asks when it is pressed, and says on the spot how it goes, to the restart.
+static void upd_row(void) {
+    UpdateStatus u;
+    char state[96], more[400] = "";
+    float part = -1.0f;
+    bool own = upd_own();
+    int secs = (int)((SDL_GetTicks() - sUpdSince2) / 1000);
+
+    Update_Status(&u);
+    SDL_strlcpy(state, Port_L("Buscar ahora", "Check now"), sizeof(state));
+    if (u.state == UPD_CHECKING) {
+        if (secs < 2) SDL_strlcpy(state, Port_L("Buscando...", "Checking..."), sizeof(state));
+        else SDL_snprintf(state, sizeof(state), Port_L("Buscando... %d s", "Checking... %d s"), secs);
+        SDL_strlcpy(more, Port_L("Preguntando a GitHub por la \xc3\xbaltima versi\xc3\xb3n.", "Asking GitHub for the newest version."), sizeof(more));
+    } else if (u.state == UPD_NONE && (u.answer == UPA_NEWEST || u.answer == UPA_OWN)) {
+        char ago[64];
+        if (secs < 3) SDL_strlcpy(ago, Port_L("ahora mismo", "just now"), sizeof(ago));
+        else if (secs < 60) SDL_snprintf(ago, sizeof(ago), Port_L("hace %d s", "%d s ago"), secs);
+        else SDL_snprintf(ago, sizeof(ago), Port_L("hace %d min", "%d min ago"), secs / 60);
+        if (u.answer == UPA_OWN) {
+            SDL_snprintf(state, sizeof(state), Port_L("P\xc3\xba" "blica nueva: %s", "New public one: %s"), u.latest);
+            SDL_snprintf(more, sizeof(more), Port_L("Comprobado %s. Tu edici\xc3\xb3n propia no se cambia sola: se actualiza a mano.", "Checked %s. Your own build is not changed by itself: it is updated by hand."), ago);
+        } else {
+            SDL_strlcpy(state, Port_L("Tienes la \xc3\xbaltima", "Up to date"), sizeof(state));
+            SDL_snprintf(more, sizeof(more), Port_L("Comprobado %s: la \xc3\xbaltima versi\xc3\xb3n es la %s.", "Checked %s: the newest version is %s."), ago, u.latest);
+        }
+    } else if (u.state == UPD_NONE && u.answer == UPA_SILENT) {
+        SDL_strlcpy(state, Port_L("GitHub no responde", "No answer"), sizeof(state));
+        if (own) SDL_snprintf(more, sizeof(more), Port_L("No se pudo buscar: %s.", "Could not check: %s."), upd_code(u.code));
+        else SDL_snprintf(more, sizeof(more), Port_L("No se pudo buscar: %s. Se reintenta solo en %d s.", "Could not check: %s. It is tried again in %d s."), upd_code(u.code), upd_again_in());
+    } else if (u.state == UPD_AVAILABLE) { // (that stays so only when it cannot go on)
+        SDL_snprintf(state, sizeof(state), Port_L("Hay una nueva: %s", "New version: %s"), u.latest);
+        if (u.canInstall) SDL_strlcpy(more, Port_L("Se descarga sola al terminar la partida en l\xc3\xadnea.", "It is downloaded when the online session ends."), sizeof(more));
+    } else if (u.state == UPD_DOWNLOADING && u.retryIn > 0) {
+        SDL_snprintf(state, sizeof(state), Port_L("Se cort\xc3\xb3: sigue en %d s", "Cut off: on in %d s"), u.retryIn);
+        part = (float)upd_percent(u) / 100.0f;
+    } else if (u.state == UPD_DOWNLOADING) {
+        SDL_snprintf(state, sizeof(state), Port_L("Descargando %s: %d%%", "Downloading %s: %d%%"), u.latest, upd_percent(u));
+        part = (float)upd_percent(u) / 100.0f;
+    } else if (u.state == UPD_VERIFYING) {
+        SDL_strlcpy(state, Port_L("Comprobando...", "Verifying..."), sizeof(state));
+        part = 1.0f;
+    } else if (u.state == UPD_READY) {
+        SDL_snprintf(state, sizeof(state), Port_L("Reiniciar e instalar %s", "Restart, install %s"), u.latest);
+    } else if (u.state == UPD_INSTALLING || u.state == UPD_INSTALLED) {
+        SDL_strlcpy(state, Port_L("Instalando...", "Installing..."), sizeof(state));
+        part = 1.0f;
+    } else if (u.state == UPD_FAILED) {
+        SDL_strlcpy(state, Port_L("Buscar otra vez", "Check again"), sizeof(state));
+    }
+    bool ready = u.state == UPD_READY;
+    if (Row::Button("Check for updates", state, part, ready ? state : NULL, !ready && u.state != UPD_IDLE && u.state != UPD_FAILED && !(u.state == UPD_NONE && u.answer == UPA_NONE))) {
+        if (u.state == UPD_READY) {
+            if (secs >= 1) upd_restart(); // (not by a press that was meant for the search)
+        } else if (u.state == UPD_IDLE || u.state == UPD_NONE || u.state == UPD_AVAILABLE || u.state == UPD_FAILED) {
+            sUpdTries = 0;
+            sUpdMine = true;
+            sUpdAsked = true; // (the one of the start is not needed any more)
+            sUpdLater = false;
+            upd_check(1);
+        }
+    }
+    Row::Tip("Asks GitHub now for the newest release. A newer one is downloaded in the background and checked;\n"
+                          "the game asks before it restarts to install it. It is also looked for at every start.");
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    if (more[0] != '\0') ImGui::TextWrapped("%s", more);
+    if (own) ImGui::TextUnformatted(Port_L("(versi\xc3\xb3n propia: se actualiza a mano)", "(own build: updated by hand)"));
+    else ImGui::Text(Port_L("(instalada: %s)", "(installed: %s)"), Update_Version()); // (PR #107: the version that is running)
+    ImGui::PopStyleColor();
+}
+
 extern "C" void Port_MenuSfx(int id); /* menu_sfx.c (PAL port) */
 static void unlock_row(void);
 static void misc_tab(void) {
-    {
-        bool chk = sUpdCheck != 0;
-        if (Row::Checkbox("Check for updates", &chk)) {
-            sUpdCheck = chk;
-            Port_SettingSave("update_check", sUpdCheck);
-            Port_SettingsWrite();
-        }
-        Row::Tip("Once per start, ask GitHub for the newest release. A newer one is downloaded in the background and\n"
-                              "checked; the game asks before it restarts to install it.");
-        ImGui::SameLine();
-        if (strcmp(Update_Version(), "dev") == 0) ImGui::TextDisabled("%s", Port_L("(versi\xc3\xb3n propia: se actualiza a mano)", "(own build: updated by hand)"));
-        else ImGui::TextDisabled(Port_L("(instalada: %s)", "(installed: %s)"), Update_Version()); // (PR #107: the version that is running)
-        Row::Tip("The version of Tenkaichi3Decomp currently running (\"dev\": built locally, never offered updates).");
-    }
+    upd_row();
     // the start of the game (PR #50): read by FirstRun_Main, so they count from the next start
     static int sSkipLogos = -1, sSkipIntro = -1, sSkipCopy = -1;
     if (sSkipLogos < 0) {
