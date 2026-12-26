@@ -81,6 +81,9 @@ PORT_HOST static unsigned sPaceCount = 0, sPaceOff = 0, sPaceLate = 0, sPaceRese
 /* Online play (gs/net.c): this copy runs ahead of the other one; the coming blanks are to come this much later
    in all (the grid moves, once). */
 PORT_HOST unsigned gPortPaceShiftNs = 0;
+/* ... or behind it: the coming blank is to come up to this much sooner, as far as there is time left before it. */
+PORT_HOST unsigned gPortPacePullNs = 0;
+PORT_HOST static unsigned long long sPacePulled; /* how much sooner the last one came (Port_PaceTickNs) */
 /* Vertical blanks the game has really gone through (not the ones run again after a rollback): host data. */
 PORT_HOST unsigned gPortLiveBlanks = 0;
 
@@ -98,6 +101,26 @@ int Port_VBlankUsLeft(void) {
 int Port_PaceBehindUs(void) {
     unsigned long long t = now_ns();
     return sPaceNext != 0 && t > sPaceNext && t - sPaceNext < 100000000ull ? (int)((t - sPaceNext) / 1000ull) : 0;
+}
+
+/* How long ago the last vertical blank was due, in microseconds (0: no grid): next to nothing where the game waited for
+   it, more where it came late. For gs/gs_core.c and gs_draw.c: a tick handed over late has less time for its in-between
+   pictures. (With "Low input lag" a tick is handed over when it is done, not at a blank: 0.) */
+unsigned long long Port_BlankNs(void);
+int Port_LateInput(void);
+int Port_PaceLateUs(void) {
+    extern int Port_NetSession(void);
+    unsigned long long t = now_ns(), last = sPaceNext > Port_BlankNs() ? sPaceNext - Port_BlankNs() : 0;
+    if (last == 0 || t <= last || t - last > 100000000ull || (Port_LateInput() && !Port_NetSession())) {
+        return 0;
+    }
+    return (int)((t - last) / 1000ull);
+}
+
+/* A fight's tick as long as it is just now, ns: two blanks, less what they come sooner while this copy catches up with
+   the other one (gPortPacePullNs). For the moments of the in-between pictures (gs/gs_draw.c). */
+unsigned long long Port_PaceTickNs(void) {
+    return 2 * (Port_BlankNs() - sPacePulled);
 }
 
 /* The game's pace, 1000 = its own. Online it is the match's and nothing else (gs/net.c: 1000 or 1200, the same on
@@ -208,6 +231,14 @@ static void vblank_wait(void) {
             next += gPortPaceShiftNs;
         }
         gPortPaceShiftNs = 0;
+    }
+    sPacePulled = 0;
+    if (gPortPacePullNs != 0) {
+        if (next > t && next - t < 100000000ull) {
+            sPacePulled = next - t < gPortPacePullNs ? next - t : gPortPacePullNs;
+            next -= sPacePulled;
+        }
+        gPortPacePullNs = 0;
     }
 
     if (next != 0 && t >= next && t - next < 100000000ull) {
@@ -504,7 +535,8 @@ int scePad2Read(int socket, unsigned char *data) {
 
     if (socket == 0) {
         late_wait();
-        if (sPaceSlack) {
+        extern int Port_NetResim(void); /* gs/net.c */
+        if (sPaceSlack && !Port_NetResim()) { /* (a blank run again has its input already) */
             extern void Gs_RenderListWait(void); /* gs/gs_core.c: the render thread's drawing of the last list */
             Gs_RenderListWait();
         }

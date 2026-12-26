@@ -7,14 +7,14 @@ All numbers on this page come from runs on one Windows 11 PC (20 logical CPUs): 
 
 | part | how |
 |---|---|
-| transport | UDP, peer to peer (`sendto`/`recvfrom` on one socket); a lobby code may go through a relay (Cloudflare TURN, `net_relay.c`), the address mode never does. Matchmaking only exchanges addresses (`net_match.c`). |
+| transport | UDP, peer to peer (`sendto`/`recvfrom` on one socket); a lobby code, a quick match or a ranked one may go through a relay (Cloudflare TURN, `net_relay.c`; ranked and quick: section 10), the address mode never does. Matchmaking only exchanges addresses (`net_match.c`). |
 | packet | `T_INPUT`, one per vertical blank (60/s; 120% speed: 72/s), plus a resend every 4 ms while the game waits. Head 44 bytes: base blank, count, "blanks ahead", send time / echo / hold time (ping), the newest sure check value. Then the sender's last **16 inputs** (18 bytes each): 332 bytes. |
 | loss | covered by the 16-input redundancy (a lost packet's inputs come again in the next 15); a gap (an input missing in the middle) is not taken until a packet covers it. |
 | reordering | an older packet only repeats inputs already taken; nothing depends on order. |
-| ping | per packet: now − echo − hold time; the **smallest of the last 64** is what is shown and used (a single value includes up to two blanks of waiting in the socket). |
-| input delay | chosen once when the match starts, from the smallest setup ping: `ceil(one way / 16.7 ms) + 1 − 4`, between 1 and 6 ("Automatic", the default), or fixed by the host 0–6. The joiner takes the host's. A ranked match (v56.1): 0 when that ping is up to 80 ms, and it stays 0 unless the line is over 150 ms for 4 s. |
+| ping | per packet: now − echo − hold time; the **smallest of the last 64** is what is shown and used (a single value includes up to two blanks of waiting in the socket). In a ranked match (v57.4) a thread takes the packets in and times them on arrival: the ping is the line's alone (section 9). |
+| input delay | chosen once when the match starts, from the smallest setup ping: `ceil(one way / 16.7 ms) + 1 − 4`, between 1 and 6 ("Automatic", the default), or fixed by the host 0–6. The joiner takes the host's. A ranked match (v56.1): 0 when that ping is up to 80 ms, and it stays 0 unless the line is over 150 ms for 4 s. In ranked (v57.4) it is raised to one more than the ping asks for, at most. |
 | rollback | each blank's state is saved (`state.c`: page tracking, a ring of 64 saves); the other player's missing input is predicted as their last one; when the real input differs the game goes back to that blank and runs to the present again without picture or sound. Limit: `rollmax` blanks beyond the other's last input (lobby: 8; quick match 8), at the limit it waits. |
-| time sync | each packet says how far the sender is beyond the other's input; the copy whose clock is ahead lets its blanks come 1 ms later per blank while the smoothed difference is ≥ 1.5 blanks (`sBalance`). |
+| time sync | each packet says how far the sender is beyond the other's input; the copy whose clock is ahead lets its blanks come 1 ms later per blank while the smoothed difference is ≥ 1.5 blanks (`sBalance`). The copy that is behind makes up 1-4 ms per blank (v57.4, `gPortPacePullNs`). |
 | desync check | every 32 blanks each copy notes a digest of what must be equal (where the game is; in a fight both fighters' health, position, the clock: `Port_NetDigest`); the newest *sure* one travels in every packet and is compared. A difference is logged and shown; the match goes on unless `net_desync_end=1`. |
 | without rollback | `rollmax 0`: lockstep, every blank waits for the other's input of that blank. |
 
@@ -153,3 +153,44 @@ game, two cameras), whose rollback re-runs cost more (resim time max 57-89 ms ag
 blanks and desync results were re-checked in mode 1 with the split-screen work (`docs/port/netsplit_pal.md`):
 0 differences.
 
+## 9. Ranked: pictures, ping and delay (v57.4, 2026-12-26)
+
+Every blank run again after a late input also hands its drawing list over. With the drawing on its own thread that hand-over waited
+until the tick's in-between pictures had been shown, each at its moment, so a correction of a few ms took up to a whole tick. What a
+re-run sends is now put aside in its order (`sLater`, `port/src/gs/gs_core.c`) and run by the drawing thread right before the next list
+that is shown.
+
+`BT3_NET_NORX=1` turns the receiving thread off and `BT3_NET_NOPULL=1` the catching up. In a testing build `BT3_TEST_STOP=<ms>` stops a
+copy for that long every 600 blanks. `held:` in the log names what kept the drawing for 60 ms or more.
+
+Two copies on one PC (i9-13900H, RTX 4050, plugged in), ranked, 60 ms + 10 of jitter, 1 % lost, the last 40 s of 54; before is 0.57.3:
+
+| | before | now |
+|---|---|---|
+| pictures/s at 60 (worst second) | 59.4 (49) | 59.8 (57) |
+| at 120 | 113.5 (97) | 119.8 (116) |
+| at 240 | 112.0, low-end mode on by mistake | 237.7 (226) |
+| ping shown, line of 60 ms | 72-75 | 62 |
+| ping shown, line of 110 ms | 135 | 113 |
+| a rival on four efficiency cores: its own pictures/s at 60 | 49.7 | 59.6 |
+| the same: what the fluid copy waits for it | 718 ms | 375 ms |
+
+The check values of both copies were the same in every fight. The limit of 8 blanks (133 ms) has not changed: a rival whose game stands still
+for longer than that stops this one too, for what is left.
+
+## 10. The relay of ranked and quick matches (2026-12-26)
+
+The host asks this port's service (`/v1/relay`) four seconds after the other one came, takes an address on the match's socket and adds it to the
+room; the one who joined learns it by its poll, every two seconds. The service (`Relay` in `port/ranked/server.py`) gives a login of Cloudflare's
+TURN service, measured and with ceilings; without its four variables it says "not set up", as before.
+
+The host's room is kept for spectators, so its search went on after the two had met: with a relay to be had it would have asked for one in the
+middle of the match and read the answers from the match's socket, taking its packets for up to seven seconds. The service only gives a login
+once the one who joined has asked for addresses again, which its game does only while they have not met; the game itself stops asking from
+0.57.4 on (`Match_Met`).
+
+| made-up routers (each side) | without | with |
+|---|---|---|
+| open / open | direct | direct, no login |
+| one that changes the port / a normal one | direct through many ports, mostly | the same; the relay when the ports take longer |
+| both change the port | never | through the relay |

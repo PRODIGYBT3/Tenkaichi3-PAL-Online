@@ -1,21 +1,27 @@
 """The ranked service over HTTP/1.1 (TLS is the platform's: Railway's edge, or nginx on a machine of one's own). Python 3.12
 and nothing else.   python server.py | python server.py restore <copy.db>
 Variables: PORT (8377), DATA_DIR (./data), TRUST_PROXY (1: the address is the proxy's word), ADMIN_KEY (24 letters at
-least; without it there is no panel), RESTORE_FROM (a copy in DATA_DIR/backups, put back once at start), TURN_SERVER +
-TURN_SECRET (coturn's static-auth-secret: the relay for those who cannot reach each other), CFG_<NAME> (any of core.CFG),
+least; without it there is no panel), RESTORE_FROM (a copy in DATA_DIR/backups, put back once at start), the relay for those
+who cannot reach each other (see Relay): TURN_KEY_ID + TURN_KEY_TOKEN + CF_ACCOUNT_ID + CF_ANALYTICS_TOKEN (Cloudflare's), or
+TURN_SERVER + TURN_SECRET (coturn's static-auth-secret), TURN_MONTHLY_GB, TURN_LOGIN_GB, TURN_DAILY_MAX, CFG_<NAME> (any of core.CFG),
 DATA_ALLOWED (the game data's fingerprints that may play, 16 hex digits each, with commas)."""
 import asyncio
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import pathlib
+import re
 import secrets
 import signal
 import sqlite3
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core as rules  # noqa: E402
@@ -70,6 +76,122 @@ def restore(db, copy):
     say("the copy was put back")
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):  # (the token goes to the address it is meant for, and to no other)
+        return None
+
+
+class Relay:
+    """Logins for Cloudflare's TURN service (2026-12-24): the packets of two who cannot reach each other go through it. Cloudflare
+    has no spending limit (the first 1,000 GB a month are free), so its use is measured here every five minutes from its own
+    analytics: past TURN_MONTHLY_GB every login in use is ended and none is given until the next month; a login that passes more than
+    any match would is ended by itself. No measurement in the last hours: no logins. Both directions are counted, more than what is
+    charged. Nothing here is kept: after a start nothing is given before the first measurement (asked for at once, and every minute
+    until there is one)."""
+    EVERY, STALE, LIFE, LOOKS = 300, 7200, 10800, 3.5
+
+    def __init__(self):
+        self.key, self.token, self.account, self.meter = (ENV.get(k, "").strip() for k in ("TURN_KEY_ID", "TURN_KEY_TOKEN", "CF_ACCOUNT_ID", "CF_ANALYTICS_TOKEN"))
+        self.api = ENV.get("TURN_API", "https://rtc.live.cloudflare.com/v1/turn/keys/")  # (these two change only in the tests)
+        self.graph = ENV.get("METER_API", "https://api.cloudflare.com/client/v4/graphql")
+        self.month_gb, self.login_gb, self.day_max = (self.number(k, d) for k, d in (("TURN_MONTHLY_GB", 500), ("TURN_LOGIN_GB", 1), ("TURN_DAILY_MAX", 500)))
+        self.ready = all(re.fullmatch(p, v) for p, v in ((r"[0-9A-Za-z_-]{8,128}", self.key), (r"[!-~]{16,512}", self.token), (r"[0-9a-f]{32}", self.account), (r"[!-~]{16,512}", self.meter)))
+        self.some = bool(self.key or self.token or self.account or self.meter)
+        self.checked, self.over, self.ended, self.said, self.task, self.given = 0, False, {}, None, None, 0
+        self.opener = urllib.request.build_opener(NoRedirect)
+
+    @staticmethod
+    def number(name, default):
+        try:
+            n = float(ENV.get(name) or default)
+        except ValueError:
+            return default
+        return n if 0 < n < 1e6 else default
+
+    def ask(self, url, token, body):
+        """(status, its JSON or None); 0: no answer. What is asked and the token are never written anywhere."""
+        rq = urllib.request.Request(url, b"" if body is None else json.dumps(body).encode(), {"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "match-service/1"}, method="POST")
+        try:
+            with self.opener.open(rq, timeout=6) as r:
+                code, data = r.status, r.read(1 << 21)
+        except urllib.error.HTTPError as e:
+            e.close()
+            return e.code, None
+        except (OSError, http.client.HTTPException):
+            return 0, None
+        try:
+            return code, json.loads(data) if data else None
+        except (ValueError, RecursionError):
+            return code, None
+
+    def tell(self, text):
+        if text != self.said:
+            self.said = text
+            say("relay: " + text)
+
+    @staticmethod
+    def reason(j):
+        """What Cloudflare says is wrong, without anything that could be an account, a key or an address."""
+        try:
+            said = str(j["errors"][0]["message"])
+        except (TypeError, KeyError, IndexError):
+            return ""
+        return ": " + re.sub(r"[^ -~]", " ", re.sub(r"[0-9A-Fa-f.:]{7,}|[0-9A-Za-z_-]{20,}", "...", said))[:140]
+
+    def measure(self):
+        """What has gone through it this month; ends the logins that must end. (In a thread of its own.)"""
+        now = time.time()
+        g = time.gmtime(now)
+        first = now - ((g.tm_mday - 1) * 86400 + g.tm_hour * 3600 + g.tm_min * 60 + g.tm_sec)
+
+        def part(name, since, by, order):
+            a, b = (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)) for t in (since, now))
+            return (name + ': callsTurnUsageAdaptiveGroups(filter: { datetime_geq: "' + a + '", datetime_leq: "' + b + '" }, limit: 1000' + order
+                    + ") { sum { egressBytes ingressBytes } dimensions { " + by + " } }")
+        query = ('query { viewer { accounts(filter: { accountTag: "' + self.account + '" }) { ' + part("month", first, "keyId", "") + " "
+                 + part("logins", now - self.LIFE, "username", ", orderBy: [sum_egressBytes_DESC]") + " } } }")
+        code, j = self.ask(self.graph, self.meter, {"query": query})
+
+        def size(x):
+            return (x["sum"].get("egressBytes") or 0) + (x["sum"].get("ingressBytes") or 0)
+        try:
+            if code != 200 or j.get("errors"):
+                raise ValueError
+            a = j["data"]["viewer"]["accounts"][0]
+            used = sum(size(x) for x in a["month"])
+            each = [(x["dimensions"]["username"], size(x)) for x in a["logins"]]
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+            self.tell(f"ALERT: its use could not be measured (answer {code}{self.reason(j)}): CF_ACCOUNT_ID or CF_ANALYTICS_TOKEN is not right, or the analytics are down")
+            return False
+        self.over = used >= self.month_gb * 1e9
+        for name, n in each:
+            if name and name not in self.ended and (self.over or n >= self.login_gb * 1e9):
+                if self.ask(self.api + self.key + "/credentials/" + urllib.parse.quote(name, safe="") + "/revoke", self.token, None)[0] in (200, 204, 404):
+                    self.ended[name] = now
+                    say(f"relay: a login was ended after {n / 1e9:.2f} GB")
+        self.ended = {k: v for k, v in self.ended.items() if now - v < 2 * self.LIFE}
+        self.checked = now
+        self.tell(f"ALERT: off until next month, {self.month_gb:g} GB used" if self.over else f"on, {used / 1e9:.0f} of {self.month_gb:g} GB used this month")
+        return True
+
+    def login(self):
+        """A name and password good for three hours, or why not. (In a thread of its own.)"""
+        code, j = self.ask(self.api + self.key + "/credentials/generate-ice-servers", self.token, {"ttl": self.LIFE})
+        try:
+            s = j["iceServers"]
+            for x in s if isinstance(s, list) else [s]:
+                urls = x["urls"] if isinstance(x["urls"], list) else [x["urls"]]
+                way = next((u for u in urls if u.startswith("turn:") and "transport=udp" in u), None)
+                if way and 0 < len(x.get("username") or "") < 160 and 0 < len(x.get("credential") or "") < 160:  # (what the game has room for)
+                    self.given += 1
+                    say(f"relay: a login was given ({self.given} since the start)")
+                    return {"turn": True, "server": way[5:].split("?")[0], "username": x["username"], "credential": x["credential"]}
+        except (TypeError, KeyError, AttributeError):
+            pass
+        say(f"relay: ALERT: no login was given (answer {code})" + (": TURN_KEY_ID or TURN_KEY_TOKEN is not right" if code in (401, 403, 404) else ""))
+        return {"noRelay": "no answer"}
+
+
 class Server:
     def __init__(self, data):
         self.data, self.db = data, data / "ranked.db"
@@ -82,6 +204,7 @@ class Server:
         self.events, self.limits, self.conns = {}, Limits(), set()
         self.core = Core(str(self.db), lambda: int(time.time()), cfg, self.wake)
         self.begun, self.hashing = time.time(), asyncio.Semaphore(2)
+        self.relay = Relay()
         self.admin_key = ENV.get("ADMIN_KEY", "")
         if len(self.admin_key) < 24:
             self.admin_key = ""
@@ -129,7 +252,29 @@ class Server:
             if not mine:
                 self.events.pop(pid, None)
 
-    def turn(self):
+    async def turn(self, rooms, b, ip):
+        r = self.relay
+        if rooms.room("poll", b)["peer"] is None:  # (a login only for two who have found each other)
+            return {"noRelay": "nobody has joined"}
+        if r.ready:
+            if r.over or time.time() - r.checked > r.STALE:
+                return {"noRelay": "used up" if r.over else "not measured"}
+            # The host's game (up to 0.57.3) asks four seconds after the other one came, also when the two have met directly: the
+            # login would be wasted, and its search for a relay would take the match's packets. The one who joined goes on asking
+            # for addresses only while they have not: its next word is waited for.
+            n, end = rooms.looks(b), time.monotonic() + r.LOOKS
+            if n is None:
+                return {"noRelay": "only the host's"}
+            while (rooms.looks(b) or 0) <= n:
+                if time.monotonic() > end:
+                    return {"noRelay": "they have met"}
+                await asyncio.sleep(0.05)
+            try:
+                for key, most, secs in (("relay-room:" + str(b.get("key")), 3, r.LIFE), ("relay-ip:" + ip, 40, 86400), ("relay-all", r.day_max, 86400)):
+                    self.limits.take(key, most, secs)
+            except Refused:
+                return {"noRelay": "too many"}
+            return await asyncio.to_thread(r.login)
         if not ENV.get("TURN_SERVER") or not ENV.get("TURN_SECRET"):
             return {"noRelay": "not set up"}
         user = f"{int(time.time()) + 3600}:bt3"
@@ -390,12 +535,10 @@ class Server:
                     return 200, self.core.lobbies.close(b) if b.get("close") is True else self.core.lobbies.put(b, ip)
                 if what in ("poll", "leave", "addrs", "relay") and casual.has(b):
                     if what == "relay":
-                        casual.room("poll", b)
-                        return 200, self.turn()
+                        return 200, await self.turn(casual, {"code": b["code"], "key": b.get("key")}, ip)
                     return 200, casual.room(what, b)
                 if what == "relay":
-                    self.core.room("poll", b)
-                    return 200, self.turn()
+                    return 200, await self.turn(self.core, {"key": b.get("key")}, ip)
                 if what in ("quick", "poll", "leave", "addrs"):
                     return 200, self.core.room(what, b, ip)
                 return 404, {"error": "not found"}
@@ -460,6 +603,8 @@ class Server:
                     say(f"a season ends: {self.core.season_turn()} players; season {self.core.season()['n']} begins")
                 if n % 60 == 0:
                     self.limits.prune()
+                if n % (Relay.EVERY if self.relay.checked else 60) == 0 and self.relay.ready and (self.relay.task is None or self.relay.task.done()):
+                    self.relay.task = asyncio.create_task(asyncio.to_thread(self.relay.measure))
                 if n % 3600 == 5:
                     self.daily()
                     self.core.clean()
@@ -480,6 +625,8 @@ async def main():
         except NotImplementedError:  # (Windows, for the tests)
             pass
     say("ready" + ("" if s.admin_key else " (no ADMIN_KEY: the panel is off)"))
+    if s.relay.some and not s.relay.ready:
+        say("relay: ALERT: off: TURN_KEY_ID, TURN_KEY_TOKEN, CF_ACCOUNT_ID and CF_ANALYTICS_TOKEN are not all there, or one is not well copied")
     await stop.wait()
     srv.close()
     clock.cancel()

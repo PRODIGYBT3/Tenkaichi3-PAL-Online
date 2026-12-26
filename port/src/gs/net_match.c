@@ -57,6 +57,7 @@ static struct {
     int watchCount, watchGen;
     char rankUrl[256], ticket[40]; /* a ranked match (net_ranked.c): the service that has its room, the place in it; "" none */
     SDL_AtomicInt relayAsk, relayGen;      /* a lobby's owner: a relay address is wanted; how many it has got */
+    SDL_AtomicInt met;                     /* the two are connected and the match has the socket (Match_Met) */
 } sM;
 
 /* The spectators of a poll's answer: "watchers":[["a:p","seen=a"],["b:q"]]. Kept when they changed. */
@@ -743,10 +744,10 @@ again:
                     {
                         int w, wait = SDL_getenv("BT3_RELAY_ONLY") != NULL ? 2 : 40;
                         char server[128], user[160], pass[160], relay[64];
-                        for (w = 0; w < wait && !STOPPED(); w++) {
+                        for (w = 0; w < wait && !STOPPED() && !SDL_GetAtomicInt(&sM.met); w++) {
                             SDL_Delay(100);
                         }
-                        if (!STOPPED() && http_post("relay", body, answer, sizeof(answer))) {
+                        if (!STOPPED() && !SDL_GetAtomicInt(&sM.met) && http_post("relay", body, answer, sizeof(answer))) {
                             if (SDL_getenv("BT3_RELAY_LOG") != NULL) {
                                 char why[160] = "";
                                 json_str(answer, "noRelay", why, sizeof(why));
@@ -758,7 +759,7 @@ again:
                                 int got;
                                 SDL_SetAtomicInt(&sM.sockBusy, 1);
                                 SDL_Delay(80); /* (the lobby is between two looks at the socket by then) */
-                                got = !STOPPED() && Relay_Allocate(sM.sock, server, user, pass, relay, sizeof(relay));
+                                got = !STOPPED() && !SDL_GetAtomicInt(&sM.met) && Relay_Allocate(sM.sock, server, user, pass, relay, sizeof(relay));
                                 SDL_SetAtomicInt(&sM.sockBusy, 0);
                                 if (got && !STOPPED()) {
                                     char more[512];
@@ -1032,6 +1033,7 @@ void Match_Begin(int role, int sock, int localPort, const char *code, const char
     sM.watchCount = 0;
     sM.watchGen++;
     SDL_SetAtomicInt(&sM.relayAsk, 0);
+    SDL_SetAtomicInt(&sM.met, 0);
     sM.thread = SDL_CreateThread(match_thread, "bt3-match", (void *)(intptr_t)SDL_GetAtomicInt(&sM.gen));
     if (sM.thread == NULL) {
         set_state(-1, "The matchmaking could not be started.");
@@ -1178,6 +1180,12 @@ void Match_Poll(MatchStatus *out) {
     SDL_LockMutex(sM.lock);
     *out = sM.st;
     SDL_UnlockMutex(sM.lock);
+}
+
+/* The two are connected and the match has the socket now, while the host's room is kept for spectators: a relay is not asked
+   for any more (its answers are read from that same socket: the match's packets would be taken from it). */
+void Match_Met(void) {
+    SDL_SetAtomicInt(&sM.met, 1);
 }
 
 /* Stops looking (and, for a host, gives the room up). Does not wait for the thread: a request to the Worker that is

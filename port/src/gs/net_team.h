@@ -886,6 +886,7 @@ static void team_tick(unsigned tick) {
     team_act_note(tick);
     if (sResim && tick >= sLive) {
         extern void PortSe_RunAgainEnds(unsigned first, unsigned live);
+        rerun_ends();
         sResim = 0;
         PortSe_RunAgainEnds(sResimFrom, sLive);
     }
@@ -995,6 +996,7 @@ static void team_tick(unsigned tick) {
             sSecRoll++;
             sSecRollTicks += tick - t;
             stats_roll(tick - t);
+            rerun_begins();
             gPortResim = 1;
             Port_RollBack((int)(tick - t)); /* (does not return) */
         }

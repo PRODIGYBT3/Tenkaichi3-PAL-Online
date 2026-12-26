@@ -29,7 +29,7 @@
 #include "net_ranked_url.h"
 #include "series.h"
 
-#define RANKED_CLIENT 14 /* what the service compares with its min_version, and pairs by (14: v57, each player's own camera and shake online, everybody updates; 13: v54.1, the series menu between the fights; 12: v54, Elo from 1000, NET_VERSION 21; 11: v31, NET_VERSION 16; 10: v30, NET_VERSION 15; 9: v29.6, best of three; 8: v29.5, lost lines are void, outcome left; 7: v29.4, the rush finishers; 6: v29.3, the waves after their explosion; 5: v29.2, the waves' hit interval; 4: v29.1, the ranked rules check fixed; 3: v29, NET_VERSION 11, emotes; 2: before) */
+#define RANKED_CLIENT 15 /* what the service compares with its min_version, and pairs by (15: v57.4, FPS, ping and the relay, everybody updates; 14: v57, each player's own camera and shake online, everybody updates; 13: v54.1, the series menu between the fights; 12: v54, Elo from 1000, NET_VERSION 21; 11: v31, NET_VERSION 16; 10: v30, NET_VERSION 15; 9: v29.6, best of three; 8: v29.5, lost lines are void, outcome left; 7: v29.4, the rush finishers; 6: v29.3, the waves after their explosion; 5: v29.2, the waves' hit interval; 4: v29.1, the ranked rules check fixed; 3: v29, NET_VERSION 11, emotes; 2: before) */
 
 extern int Match_HttpPost(const char *url, const char *json, char *out, size_t size); /* net_match.c */
 extern int Port_DataFingerprintNeed(void);

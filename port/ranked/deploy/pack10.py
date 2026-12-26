@@ -1,8 +1,10 @@
 """python port/ranked/deploy/pack10.py port/ranked <out folder> <port/ranked of commit 2b3c7a6: set 9, which is in Railway> [<port/ranked of commit
-841215e: what the PATCH10 in Railway gives>: then PATCH10 stays as it is there and only FIX10, the lines changed since, goes with it]   Builds the v10 deploy pack (v54: Elo, seasons; the panel too) of port/ranked: each file through ast.unparse (no comments), tested in a folder of its
+841215e: what the PATCH10 in Railway gives>: then PATCH10 stays as it is there and only FIX10, the lines changed since, goes with it] [<port/ranked of
+commit ea944a7: what PATCH10 and the FIX10 in Railway give>: then FIX10 stays too, and FIX10B goes with them]   Builds the v10 deploy pack (v54: Elo, seasons; the panel too) of port/ranked: each file through ast.unparse (no comments), tested in a folder of its
 own with test.py and test_rewards.py, sent as a patch on set 9's code (PATCH10), and the loader BOOT10."""
 import ast, base64, difflib, hashlib, json, pathlib, shutil, subprocess, sys, zlib
 SRC = pathlib.Path(sys.argv[1]); OUT = pathlib.Path(sys.argv[2]); OLD = pathlib.Path(sys.argv[3]); LIVE = pathlib.Path(sys.argv[4]) if len(sys.argv) > 4 else SRC
+LIVE2 = pathlib.Path(sys.argv[5]) if len(sys.argv) > 5 else None
 def sent(f):  # (docstrings and comments out: less to carry; the tests below run on what is sent)
     tree = ast.parse(f.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
@@ -28,7 +30,7 @@ code["panel.html"] = (SRC / "panel.html").read_text(encoding="utf-8").replace("\
 (OUT / "app" / "panel.html").write_text(code["panel.html"], encoding="utf-8", newline="\n")
 for f in ("test.py", "test_rewards.py"):
     shutil.copy(SRC / f, OUT / "app" / f)
-runs = [("test_rewards.py",), ("test.py", "Rules"), ("test.py", "Elo"), ("test.py", "Social", "CasualQuick", "OpenLobbies"), ("test.py", "Bots"), ("test.py", "Served")]
+runs = [("test_rewards.py",), ("test.py", "Rules"), ("test.py", "Elo"), ("test.py", "Social", "CasualQuick", "OpenLobbies"), ("test.py", "Bots"), ("test.py", "RelayLogins"), ("test.py", "Served")]
 procs = [(r, subprocess.Popen([sys.executable, "-I", *r], cwd=OUT / "app", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for r in runs]  # (side by side)
 bad = False
 for r, q in procs:
@@ -44,10 +46,12 @@ def ops(was, now):
 patch = {f: ops(sent(OLD / f), sent(LIVE / f)) for f in ("core.py", "server.py")}
 panel = (LIVE / "panel.html").read_text(encoding="utf-8").replace("\r\n", "\n")
 patch["panel.html"] = [[0, 0, panel]]  # (set 9 had none)
-fix = {f: ops(sent(LIVE / f), code[f]) for f in ("core.py", "server.py")} | {"panel.html": ops(panel, code["panel.html"])}
-fix = {f: o for f, o in fix.items() if o}
 v = {"PATCH10": base64.b64encode(zlib.compress(json.dumps(patch, separators=(",", ":"), ensure_ascii=False).encode(), 9)).decode()}
-if fix: v["FIX10"] = json.dumps(fix, separators=(",", ":"), ensure_ascii=False)
+text = lambda d: {"core.py": sent(d / "core.py"), "server.py": sent(d / "server.py"), "panel.html": (d / "panel.html").read_text(encoding="utf-8").replace("\r\n", "\n")}
+steps = [text(LIVE)] + ([text(LIVE2)] if LIVE2 else []) + [code]
+for name, a, b in zip(("FIX10", "FIX10B"), steps, steps[1:]):
+    fix = {f: o for f in ("core.py", "server.py", "panel.html") if (o := ops(a[f], b[f]))}
+    if fix: v[name] = json.dumps(fix, separators=(",", ":"), ensure_ascii=False)
 assert code["rewards.json"] == json.dumps(json.loads((OLD / "rewards.json").read_text(encoding="utf-8")), separators=(",", ":")).replace('"enabled":1', '"enabled":0')
 for k, s in v.items(): assert len(s.encode()) <= 32000, (k, len(s.encode()))
 h = hashlib.sha256()

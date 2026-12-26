@@ -5047,6 +5047,17 @@ static int dyn_can_lower(void);
 
 static uint64_t interp_tick_ns(void) { return 2 * Port_BlankNs(); } /* (a fight's tick: two blanks) */
 
+/* So many pictures of a tick were left out. Not held against the machine (interp_level, dyn_scale) where the game had
+   just run blanks again, online after a late input: that is the line's doing, a smaller or a simpler picture would not
+   help, and it switched "60" to 30 on fast machines. */
+static void interp_lost(unsigned n) {
+    extern uint64_t gGsRerunAt; /* gs_core.c */
+    uint64_t at = gGsRerunAt, now = SDL_GetTicksNS();
+    if (at == 0 || (now >= at && now - at >= 100000000ull)) {
+        sInterpMissed += n;
+    }
+}
+
 /* The most worth making: the chosen number, and when pictures wait for the display no more than it can show. */
 static int interp_want(void) {
     extern int GsGpu_ShowHz(void), GsGl_ShowHz(void);
@@ -5364,7 +5375,13 @@ static void interp_plan(uint64_t list) {
     extern int Gs_RenderThreaded(void), Port_VBlankUsLeft(void);
     uint64_t even = sInterpTickNs / (uint64_t)sInterpSteps, left, last = sInterpCostNs + 700000ull;
     if (Gs_RenderThreaded()) {
-        left = sInterpTickNs > list ? sInterpTickNs - list : 0;
+        /* (from when the list was due, not from when it came: after a late tick the next one still comes at its blank, and
+           pictures spread over a whole tick made that one late in turn) */
+        extern uint64_t gGsListDueNs, gGsListTickNs; /* gs_core.c */
+        uint64_t now = gpu_now(), gone = now > gGsListDueNs && now - gGsListDueNs < 100000000ull ? now - gGsListDueNs : list;
+        gone = gone > list ? gone : list;
+        left = sInterpTickNs < gGsListTickNs ? sInterpTickNs : gGsListTickNs;
+        left = left > gone ? left - gone : 0;
     } else {
         left = (uint64_t)Port_VBlankUsLeft() * 1000ull;
         left = left == 0 ? sInterpTickNs / 2 : left + (sInterpTickNs > Port_BlankNs() ? sInterpTickNs - Port_BlankNs() : 0);
@@ -5525,7 +5542,7 @@ void GsGpu_InterpRun(void) {
             hurried = hurried != 0 ? hurried : t;
             while (sInterpNext < sInterpSteps && t - hurried + (uint64_t)(sInterpSteps - sInterpNext + 1) * sInterpCostNs > most) {
                 sInterpNext++; /* (the latest are kept: the movement goes on from what was shown last) */
-                sInterpMissed++;
+                interp_lost(1);
             }
         }
         if (!interp_show_next()) {
@@ -5554,7 +5571,7 @@ void GsGpu_InterpPump(int ahead_ms, int all) {
         uint64_t due = interp_due(), now = gpu_now();
 
         if (all) {
-            sInterpMissed += (unsigned)(sInterpSteps - sInterpNext);
+            interp_lost((unsigned)(sInterpSteps - sInterpNext));
             sInterpNext = sInterpSteps;
         } else if (getenv("BT3_UNCAPPED") == NULL) {
             if (ahead_ms < 0) {
@@ -5681,8 +5698,8 @@ static void modest_watch(void) {
     extern const char *Port_L(const char *es, const char *en); /* tbo_text.c */
     extern int Gs_RenderThreaded(void), Gs_RenderThreadDefault(int interp);
     extern int gPortOverlayOpen;
-    extern uint64_t gGsNetWaitAll; /* gs_core.c */
-    static uint64_t from, wait0;
+    extern uint64_t gGsNetWaitAll, gGsRerunAll; /* gs_core.c */
+    static uint64_t from, wait0; /* (the waits, and online the time spent on running blanks again: the line's, not the machine's) */
     static unsigned shown, ticks, at;
     static uint8_t bad[120]; /* (a minute of half seconds) */
     uint64_t now = SDL_GetTicksNS(), took, wait, due;
@@ -5701,7 +5718,7 @@ static void modest_watch(void) {
     }
     if (from == 0) {
         from = now;
-        wait0 = gGsNetWaitAll;
+        wait0 = gGsNetWaitAll + gGsRerunAll;
         shown = 0;
         return;
     }
@@ -5710,14 +5727,14 @@ static void modest_watch(void) {
     if (took < 500000000ull) {
         return;
     }
-    wait = gGsNetWaitAll - wait0;
+    wait = gGsNetWaitAll + gGsRerunAll - wait0;
     due = (took > wait ? took - wait : 0) * 100 / interp_tick_ns(); /* (hundredths of a step) */
     bad[at] = took < 900000000ull && shown * 10000ull < due * 88;
     if (getenv("BT3_DYN_LOG") != NULL) {
-        fprintf(stderr, "modest: %u steps shown of %.1f (waited %.0f ms for the other player)%s\n", shown, (double)due / 100.0, (double)wait / 1e6, bad[at] ? ": too few" : "");
+        fprintf(stderr, "modest: %u steps shown of %.1f (%.0f ms were the other player's or run again)%s\n", shown, (double)due / 100.0, (double)wait / 1e6, bad[at] ? ": too few" : "");
     }
     from = now;
-    wait0 = gGsNetWaitAll;
+    wait0 = gGsNetWaitAll + gGsRerunAll;
     shown = 0;
     at = (at + 1) % 120;
     for (i = 0; i < 120; i++) {
@@ -5752,7 +5769,7 @@ static void skip_decide(void) {
     sSkipped += (unsigned)skip;
     if (skip && gsInterp > 0) {
         sInterpPlanned += (unsigned)interp_now();
-        sInterpMissed += (unsigned)interp_now();
+        interp_lost((unsigned)interp_now());
     }
     gsSkipFrame = skip;
     if (getenv("BT3_GS_VERBOSE") != NULL && gGsFrame % 120 == 0 && sSkipped != 0) {
@@ -5764,7 +5781,7 @@ static void skip_decide(void) {
 extern void GsGpu_Vsync(int on); /* gs_gpu.c */
 void GsGpu_FrameEnd(void) {
     sInGlowChain = 0; /* (a chain is always within one frame) */
-    if (gPortResim) { /* a frame that is only being re-run: nothing was recorded, nothing is shown */
+    if (gGsListAgain) { /* a frame that is only being re-run: nothing was recorded, nothing is shown */
         return;
     }
     if (gsSkipFrame) {

@@ -321,6 +321,13 @@ class Casual:
     def has(self, b):
         return isinstance(b.get("code"), str) and b["code"] in self.rooms
 
+    def looks(self, b):
+        """(v57.4) How many times the one who joined has asked for the host's addresses, None unless the host asks this: its game does it
+        every two seconds from the third one on, and only while the two have not met."""
+        self.clean()
+        r, side = self.mine(b)
+        return r.get("looks", 0) if r is not None and side == "host" else None
+
     def room(self, what, b):
         self.clean()
         r, side = self.mine(b)
@@ -328,6 +335,7 @@ class Casual:
             raise Refused("no room", 404)
         if what == "poll":
             if side == "join":
+                r["looks"] = r.get("looks", 0) + 1
                 return {"peer": {"name": r["name"], "addrs": r["addrs"]}}
             out = {"peer": {"name": r["join_name"], "addrs": r["join_addrs"]} if r["join"] else None}
             if b.get("watch") is True:
@@ -787,6 +795,11 @@ class Core:
         self.rooms.pop(match, None)
         self.tickets = {t: v for t, v in self.tickets.items() if v[0] != match}
 
+    def looks(self, b):
+        """As Casual.looks, of a match's hidden room."""
+        key = b.get("key")
+        return next((r.get("looks", 0) for r in self.rooms.values() for k, v in r["keys"].items() if k == r["host"] and isinstance(key, str) and secrets.compare_digest(v.encode(), key.encode())), None)
+
     # the hidden room: what the game's own room code expects of a matchmaking service (port/matchmaking, /v1/quick ...)
     def room(self, what, b, ip=""):
         if what == "quick":
@@ -815,6 +828,8 @@ class Core:
             o = self.one("SELECT name FROM players WHERE id = ?", m[f"p{1 - s}"])
             peer = {"name": o["name"] if o else "?", "addrs": r["addrs"][1 - s]}
         if what != "quick":
+            if what == "poll" and s != r["host"]:
+                r["looks"] = r.get("looks", 0) + 1
             return {"peer": peer}
         r["keys"].setdefault(s, secrets.token_hex(16))
         out = {"role": "host" if r["host"] == s else "join", "code": r["code"], "key": r["keys"][s]}

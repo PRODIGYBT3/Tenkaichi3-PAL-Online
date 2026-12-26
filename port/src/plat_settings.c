@@ -61,8 +61,39 @@ static void new_defaults(void) {
     set_once("fps_v57", 1);
 }
 
-static void load(void) {
-    char line[640], name[24];
+/* (v57.4) The low-end PC mode (gs/gs_draw.c) came on by itself on fast machines too, in ranked fights with 60, 120 or 240 FPS (0.57.2 and 0.57.3: what
+   a late input costs was taken for a slow machine), and stayed on. Once, for everybody: what it had lowered is put back and the mode is "not used yet"
+   again. A machine that does need it has it back within its first minute of fighting. A mode left by hand (2) stays left. */
+static int value_of(const char *name, int def) {
+    int i;
+
+    for (i = 0; i < sCount; i++) {
+        if (strcmp(sSet[i].name, name) == 0) {
+            def = sSet[i].value;
+        }
+    }
+    return def;
+}
+
+static void modest_again(void) {
+    if (value_of("modest_v574", 0) != 0) {
+        return;
+    }
+    if (value_of("modest", 0) == 1) {
+        int scale = value_of("modest_scale", 2), interp = value_of("modest_interp", 1);
+        if (value_of("scale", 2) == 1) {
+            set_once("scale", scale < 1 ? 1 : scale > 8 ? 8 : scale);
+        }
+        if (value_of("interp", 0) == 0) {
+            set_once("interp", interp < 0 ? 0 : interp > 3 ? 3 : interp);
+        }
+        set_once("fx_off", value_of("fx_off", 0) & ~((16 | 32 | 64) & ~value_of("modest_fx", 0))); /* (MODEST_FX) */
+        set_once("modest", 0);
+    }
+    set_once("modest_v574", 1);
+}
+
+static void load(void) {    char line[640], name[24];
     int value;
     char part[640];
     FILE *fp = path() != NULL ? fopen(path(), "r") : NULL;
@@ -90,6 +121,7 @@ static void load(void) {
         fclose(fp);
     }
     new_defaults();
+    modest_again();
 }
 
 /* The saved value of a setting, or `def` when the file does not have it. */

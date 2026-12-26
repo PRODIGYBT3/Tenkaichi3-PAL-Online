@@ -30,6 +30,7 @@ extern const char *const kMatchQueues[MATCH_QUEUES]; /* "S", "T", "D10", "D15", 
    long as the lobby lives: its members' addresses come as the spectators' do, Match_Watchers). A join or watch of a
    lobby's code ends in state 3 with `lobby` set. */
 void Match_Begin(int role, int sock, int localPort, const char *code, const char *name, int version);
+void Match_Met(void); /* the two are connected: a host that keeps its room for spectators asks for no relay any more */
 int Match_SocketBusy(void); /* the search's thread is using the match's socket (asking for a relay address): hands off */
 void Match_RelayAsk(void);  /* a lobby's owner: a member cannot reach it directly, a relay address is wanted (once) */
 int Match_RelayGen(void);   /* raised each time this side has got a relay address (a lobby's owner: permissions are due) */

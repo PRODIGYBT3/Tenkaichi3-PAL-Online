@@ -1981,6 +1981,12 @@ static void vk_frame_end(void) {
     acquired = SDL_WaitAndAcquireGPUSwapchainTexture(cmd, sWindow, &swap, &sw, &sh);
     sEndT[3] = gpu_now();
     gShowDisplayNs = sEndT[3] - gShowDisplayNs;
+    {
+        extern void Port_HeldNote(const char *what, uint64_t ns); /* gs_input.c */
+        Port_HeldNote("the graphics chip (the picture before)", gShowChipNs);
+        Port_HeldNote("the display (its next picture)", gShowDisplayNs);
+        Port_HeldNote("setting up a picture's drawing", sEndT[2] - sEndT[0]);
+    }
     if (acquired && swap != NULL && best >= 0 && gsTargets[best].cleared) {
         SDL_GPUBlitInfo bl;
         SDL_zero(bl);
@@ -2107,6 +2113,10 @@ static void vk_frame_end(void) {
             SDL_ReleaseGPUFence(sDev, sShowFence[sShowN & 3]);
         }
         sShowFence[sShowN & 3] = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd); { extern void Port_LagMark(int what); Port_LagMark('S'); }
+    }
+    {
+        extern void Port_HeldNote(const char *what, uint64_t ns); /* gs_input.c */
+        Port_HeldNote("handing a picture to the graphics chip", gpu_now() - sEndT[4]);
     }
     show_sim_submit();
     sShowN++;

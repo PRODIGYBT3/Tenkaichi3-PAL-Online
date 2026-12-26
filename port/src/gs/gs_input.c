@@ -1006,10 +1006,23 @@ void PortInput_Fresh(void) {
     SDL_PumpEvents();
 }
 
+void Port_HeldNote(const char *what, uint64_t ns);
 /* The render thread (BT3_GS_THREAD): the window's events, taken while it waits for work or for a picture's time.
    The controllers' and the keys' state the game's thread reads is then never more than a millisecond old. */
 void PortInput_Pump(void) {
+    uint64_t t = SDL_GetTicksNS();
     SDL_PumpEvents();
+    Port_HeldNote("the window's events and the controllers", SDL_GetTicksNS() - t);
+}
+
+/* Something that is over in a millisecond took far longer: said in the log, so that a stop a player tells of ("the pictures
+   drop out of nowhere") has a name. Only from 60 ms on, and not without end. */
+void Port_HeldNote(const char *what, uint64_t ns) {
+    static int said;
+    if (ns >= 60000000ull && said < 60) {
+        said++;
+        fprintf(stderr, "held: %s took %u ms\n", what, (unsigned)(ns / 1000000ull));
+    }
 }
 
 /* (PAL port) What the player used last, for the button prompts of the online screens (src/menu/port_tbo.c):

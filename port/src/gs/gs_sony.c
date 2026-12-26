@@ -69,10 +69,9 @@ int sceGsPutDrawEnv(uint64_t *giftag) {
 
 int sceGsSwapDBuff(void *p, int id) {
     DBuff *db = p;
-    extern void Gs_RenderIdle(void); /* gs_core.c: with the render thread, the list before is done with first (it reads
-                                        the number below; the transfer that follows waited here anyway) */
-    Gs_RenderIdle();
+    extern void Gs_SwapTo(int fbp); /* gs_core.c: with the render thread, the list before is done with first (it reads
+                                       that number; the transfer that follows waited here anyway) */
     /* the buffer this frame is drawn into: what the renderer shows when the frame is finished */
-    gGsMainFbp = (int)(((id & 1) ? db->draw1.frame.v : db->draw0.frame.v) & 0x1FF);
+    Gs_SwapTo((int)(((id & 1) ? db->draw1.frame.v : db->draw0.frame.v) & 0x1FF));
     return sceGsPutDrawEnv((id & 1) ? db->giftag1 : db->giftag0);
 }

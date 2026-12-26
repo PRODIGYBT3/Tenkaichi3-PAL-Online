@@ -1156,7 +1156,7 @@ static void screenshot(void) {
     for (i = 0; i < sTargetCount; i++) {
         sTargets[i].drawn = 0;
     }
-    if (!gPortResim) { /* (a frame that is only being re-run is not a frame of the picture; a skipped one is counted) */
+    if (!gGsListAgain) { /* (a frame that is only being re-run is not a frame of the picture; a skipped one is counted) */
         sFrame++;
     }
 }
@@ -1177,10 +1177,81 @@ static int sJobTte, sInitResult;
 static int sStopping; /* the program is ending: the render thread leaves its loop (render_stop) */
 static int sListDone; /* the list being run has been drawn and its first picture shown (Smooth motion's others may follow) */
 static void run_chain(uint32_t tadr, int tte);
-static void run_frozen(void);
 static void walk_chain(uint32_t tadr, int tte, void (*block)(const uint32_t *tag, const uint32_t *data, uint32_t qwc, int tte));
 static void freeze_block(const uint32_t *tag, const uint32_t *data, uint32_t qwc, int tte);
-static size_t sFrozenUsed; /* (the copy of a frame's list for the render thread: freeze_block) */
+typedef struct { uint32_t *p; size_t used, size; } Words;
+static Words sFrozen;      /* the copy of a frame's list for the render thread (freeze_block) */
+static Words *sFreezeTo = &sFrozen;
+static void run_frozen(const uint32_t *p, size_t used);
+
+/* ---- What blanks that are run again send (online play, after a late input) ----
+   Nothing of their lists is shown, but the texture uploads and programs in them are what later lists count on, so they
+   are run all the same. They used to go to the render thread at once, and the game waited each time for the pictures
+   that thread was showing (Smooth motion's, each at its moment: up to a whole tick at 60, 120 or 240): a correction of
+   5 ms of work held the fight up for 30, the next picture was then left out, and the ones being shown were hurried out
+   or dropped. Now what a re-run sends is put aside in its order (sLater), and the render thread runs it right before
+   the next list that is shown. What is sent between the two (the clear of sceGsSwapDBuff) goes the same way, or it
+   would overtake it. Each piece: what it is, whether a blank run again sent it, the words of data that follow, the
+   buffer's number (LATER_SWAP). Not for the thousands of blanks a session's start-up runs without picture. */
+enum { LATER_LIST = 1, LATER_GIF = 2, LATER_SWAP = 3, LATER_HEAD = 4, LATER_MOST = 16 << 20 /* words */ };
+static Words sLater, sLaterJob; /* what waits, and what went with the list the render thread has now */
+static int sJobAgain;           /* that list is a re-run's itself (a session's start-up) */
+int gGsListAgain;               /* (gs_internal.h) */
+uint64_t gGsRerunAll, gGsRerunAt; /* the time spent running blanks again since the start, and when that last ended (net.c) */
+
+static uint32_t *words_add(Words *w, size_t need) {
+    uint32_t *o;
+    if (w->used + need > w->size) {
+        size_t size = w->size ? w->size * 2 : (size_t)1 << 20;
+        while (size < w->used + need) {
+            size *= 2;
+        }
+        o = realloc(w->p, size * sizeof(uint32_t));
+        if (o == NULL) {
+            fprintf(stderr, "bt3: render thread: no memory for a list\n");
+            exit(2);
+        }
+        w->p = o;
+        w->size = size;
+    }
+    o = w->p + w->used;
+    w->used += need;
+    return o;
+}
+
+static void later_run(Words *w) {
+    extern int gGsMainFbp; /* gs_sony.c */
+    size_t at = 0;
+    while (at < w->used) {
+        const uint32_t *h = w->p + at;
+        gGsListAgain = (int)h[1];
+        if (h[0] == LATER_LIST) {
+            run_frozen(h + LATER_HEAD, h[2]);
+        } else if (h[0] == LATER_GIF) {
+            Gs_Gif((const uint8_t *)(h + LATER_HEAD), h[2] / 4);
+        } else {
+            gGsMainFbp = (int)h[3];
+        }
+        at += LATER_HEAD + (size_t)h[2];
+    }
+    w->used = 0;
+    gGsListAgain = 0;
+}
+
+static void later_note(uint32_t what, uint32_t fbp) {
+    uint32_t *h = words_add(&sLater, LATER_HEAD);
+    h[0] = what;
+    h[1] = (uint32_t)(gPortResim != 0);
+    h[2] = 0;
+    h[3] = fbp;
+}
+
+static void later_gif(const uint8_t *p, uint32_t qwc) {
+    size_t head = sLater.used;
+    later_note(LATER_GIF, 0);
+    memcpy(words_add(&sLater, (size_t)qwc * 4), p, (size_t)qwc * 16);
+    sLater.p[head + 2] = qwc * 4;
+}
 
 /* BT3_GS_RACE=1 (with the render thread): finds data of a frame's list that the game changes while the list is
    being drawn. The list's blocks are hashed when the game hands the list over and again when the drawing is
@@ -1274,7 +1345,10 @@ static void *render_thread(void *arg) {
                 extern void GsGpu_InterpHurry(int on);
                 GsGpu_InterpHurry(0);
             }
-            run_frozen();
+            later_run(&sLaterJob);
+            gGsListAgain = sJobAgain;
+            run_frozen(sFrozen.p, sFrozen.used);
+            gGsListAgain = 0;
             pthread_mutex_lock(&sLock);
             sListDone = 1;
             pthread_cond_broadcast(&sDone);
@@ -1350,13 +1424,52 @@ int Gs_OnRenderThread(void) {
 void Gs_RenderIdle(void) {
     if (sThreaded && !pthread_equal(pthread_self(), sThread)) { /* (on the render thread itself: it is the one running) */
         render_wait();
+        later_run(&sLater);
     }
 }
 
+/* On the game's thread: does what it sends now wait for the next list that is shown? (See sLater.) */
+static int later_on(void) {
+    extern int Port_NetResim(void); /* net.c: blanks are being run again after a late input */
+    if (!sThreaded || !sGpu || pthread_equal(pthread_self(), sThread)) {
+        return 0;
+    }
+    if (sLater.used > LATER_MOST) { /* (does not happen: a few lists at most come between two that are shown) */
+        Gs_RenderIdle();
+    }
+    return sLater.used != 0 || Port_NetResim();
+}
+
+/* The buffer the coming list is drawn into (sceGsSwapDBuff). */
+void Gs_SwapTo(int fbp) {
+    extern int gGsMainFbp; /* gs_sony.c */
+    if (later_on()) {
+        later_note(LATER_SWAP, (uint32_t)fbp);
+        return;
+    }
+    if (sThreaded && !pthread_equal(pthread_self(), sThread)) {
+        extern int Port_PaceLateUs(void);      /* plat_stub.c */
+        extern void GsGpu_InterpHurry(int on); /* gs_draw.c */
+        if (Port_PaceLateUs() > 2000) { /* (this tick comes late: the pictures of the one before do not keep it for their moments) */
+            GsGpu_InterpHurry(1);
+        }
+        render_wait();
+    }
+    gGsMainFbp = fbp;
+}
+
 unsigned gGsListBlanks; /* the blank count as the game handed its list over (gs_draw.c: read from the render thread later it had moved on) */
+uint64_t gGsListDueNs;  /* when that list was due: the last vertical blank (gs_draw.c interp_plan) */
+uint64_t gGsListTickNs; /* and how long its tick is (a copy that catches up with the other one online: a little shorter) */
 static void render_post(int job, uint32_t tadr, int tte) {
     extern unsigned gPortVBlanks;
+    extern int Port_PaceLateUs(void); /* plat_stub.c */
+    extern unsigned long long Port_PaceTickNs(void);
+    extern uint64_t SDL_GetTicksNS(void); /* (gs_draw.c's clock) */
+    uint64_t due = SDL_GetTicksNS() - (uint64_t)Port_PaceLateUs() * 1000u;
     pthread_mutex_lock(&sLock);
+    gGsListDueNs = due;
+    gGsListTickNs = Port_PaceTickNs();
     sJob = job;
     sListDone = 0;
     sJobTadr = tadr;
@@ -1481,16 +1594,25 @@ static int gs_on(void) {
 /* A transfer on the GIF channel itself (the game uses it for texture uploads outside the frame's list):
    `qwc` quadwords of GIF data at `addr`, or with chain = 1 a source chain of them starting at `addr`. */
 void Port_GsGifChannel(uint32_t addr, uint32_t qwc, int chain) {
+    void (*gif)(const uint8_t *p, uint32_t qwc) = Gs_Gif;
     int guard;
 
     if (!gs_on()) {
         return;
     }
-    if (sThreaded) {
-        render_wait(); /* the GS is one device: this transfer goes after the list that is being drawn */
+    if (later_on()) {
+        gif = later_gif;
+    } else {
+        if (sThreaded) {
+            render_wait(); /* the GS is one device: this transfer goes after the list that is being drawn */
+        }
+        gGsListAgain = gPortResim != 0;
     }
     if (!chain) {
-        Gs_Gif((const uint8_t *)Port_Ptr(addr), qwc);
+        gif((const uint8_t *)Port_Ptr(addr), qwc);
+        if (gif == Gs_Gif) {
+            gGsListAgain = 0; /* (put aside, it is the render thread's meanwhile) */
+        }
         return;
     }
     for (guard = 0; guard < 100000; guard++) {
@@ -1498,15 +1620,18 @@ void Port_GsGifChannel(uint32_t addr, uint32_t qwc, int chain) {
         uint32_t n = tag[0] & 0xFFFF, id = (tag[0] >> 28) & 7, ref = tag[1];
 
         if (id == 0 || id == 3 || id == 4) {
-            Gs_Gif((const uint8_t *)Port_Ptr(ref), n);
+            gif((const uint8_t *)Port_Ptr(ref), n);
             addr += 16;
         } else {
-            Gs_Gif((const uint8_t *)(tag + 4), n);
+            gif((const uint8_t *)(tag + 4), n);
             addr = id == 2 ? ref : addr + 16 + n * 16;
         }
         if (id == 0 || id == 7) {
             break;
         }
+    }
+    if (gif == Gs_Gif) {
+        gGsListAgain = 0;
     }
 }
 
@@ -1521,7 +1646,18 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         return;
     }
     if (!sGpu) {
+        gGsListAgain = gPortResim != 0;
         run_chain(tadr, tte);
+        gGsListAgain = 0;
+        return;
+    }
+    if (gPortResim && later_on()) { /* a blank run again: its list waits for the next one that is shown (sLater) */
+        size_t head = sLater.used;
+        later_note(LATER_LIST, 0);
+        sFreezeTo = &sLater;
+        walk_chain(tadr, tte, freeze_block);
+        sFreezeTo = &sFrozen;
+        sLater.p[head + 2] = (uint32_t)(sLater.used - head - LATER_HEAD);
         return;
     }
     tChain = now_ns();
@@ -1534,7 +1670,9 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         GsGpu_InterpHurry(1);
         render_wait(); /* the previous list must be finished before this one starts (the PS2's sceGsSyncPath) */
     } else {
+        gGsListAgain = gPortResim != 0;
         run_chain(tadr, tte);
+        gGsListAgain = 0;
     }
     /* The frame's work ends here. Time it (BT3_GS_VERBOSE), then keep 30 frames per second. */
     t = now_ns();
@@ -1606,8 +1744,12 @@ void Port_GsVif1Chain(uint32_t tadr, int tte) {
         if (getenv("BT3_GS_RACE") != NULL) {
             race_walk(tadr, 0);
         }
-        sFrozenUsed = 0;
+        Words w = sLaterJob; /* (empty: the render thread has run it) */
+        sLaterJob = sLater;
+        sLater = w;
+        sFrozen.used = 0;
         walk_chain(tadr, tte, freeze_block);
+        sJobAgain = gPortResim != 0;
         render_post(2, tadr, tte);
     }
 }
@@ -1627,37 +1769,23 @@ static void chain_end(void);
    frame meanwhile and writes over data the list refers to (BT3_GS_RACE found the block of the view the fighters
    are drawn with: a jumping camera), so every block the list takes, its tag included, is copied on the game's
    thread at the hand-over, and the render thread works from the copy: what it sees is what the list was at that
-   moment, as without the thread. Each block in sFrozen: qwc, tte, the tag's four words, then the data. */
-static uint32_t *sFrozen;
-static size_t sFrozenSize;
-
+   moment, as without the thread. Each block (in *sFreezeTo): qwc, tte, the tag's four words, then the data. */
 static void freeze_block(const uint32_t *tag, const uint32_t *data, uint32_t qwc, int tte) {
-    size_t need = 6 + (size_t)qwc * 4;
-    uint32_t *o;
+    uint32_t *o = words_add(sFreezeTo, 6 + (size_t)qwc * 4);
 
-    if (sFrozenUsed + need > sFrozenSize) {
-        size_t size = sFrozenSize ? sFrozenSize * 2 : (size_t)1 << 20;
-        while (size < sFrozenUsed + need) {
-            size *= 2;
-        }
-        sFrozen = realloc(sFrozen, size * sizeof(uint32_t));
-        sFrozenSize = size;
-    }
-    o = sFrozen + sFrozenUsed;
     o[0] = qwc;
     o[1] = (uint32_t)tte;
     memcpy(o + 2, tag, 16);
     memcpy(o + 6, data, (size_t)qwc * 16);
-    sFrozenUsed += need;
 }
 
-static void run_frozen(void) {
+static void run_frozen(const uint32_t *p, size_t used) {
     size_t at = 0;
     extern void GsGpu_ListStart(void); /* gs_draw.c: BT3_DRAW_LOG times a picture from here */
 
     GsGpu_ListStart();
-    while (at < sFrozenUsed) {
-        const uint32_t *b = sFrozen + at;
+    while (at < used) {
+        const uint32_t *b = p + at;
         chain_block(b + 2, b + 6, b[0], (int)b[1]);
         at += 6 + (size_t)b[0] * 4;
     }

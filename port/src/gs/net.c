@@ -32,14 +32,18 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 typedef int socklen_t;
+#define poll WSAPoll
+typedef WSAPOLLFD PollFd;
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #define closesocket close
+typedef struct pollfd PollFd;
 #endif
 #include "gs_internal.h"
 
@@ -516,8 +520,8 @@ static int zero_kept(void) {
 static int32_t sAdWinMax, sAdLongMax;
 static unsigned sAdWinTicks, sAdLongTicks, sAdLastChange, sAdRaises, sAdLowers;
 static uint8_t sLastMine[PAD];
-static unsigned sSlowed;
-extern unsigned gPortPaceShiftNs;
+static unsigned sSlowed, sPulled; /* (ms given way to the other copy, and asked to make up for) */
+extern unsigned gPortPaceShiftNs, gPortPacePullNs;
 
 /* BT3_NET_LATENCY=<ms>: testing, a line that takes that long one way. What is sent waits in a queue.
    BT3_NET_JITTER=<ms> (PAL port, testing): each packet waits a further 0..ms, drawn per packet, so packets also
@@ -541,7 +545,7 @@ static uint8_t sQueueUsed[256];                                                 
    here, read by nothing of the game. */
 static int sStatsOn;
 static uint64_t sStLiveBlanks, sStRoll, sStRollTicks, sStStalls, sStStallNs, sStStallMaxNs, sStSlow, sStGapMaxNs;
-static uint64_t sStLastLiveNs, sStResimNs, sStResimMaxNs, sStT0;
+static uint64_t sStLastLiveNs, sStResimNs, sStResimMaxNs, sStResimSumNs, sStT0;
 static unsigned sStRollMax, sStDepth[9]; /* depth histogram: 1, 2, 3, 4, 5-6, 7-8, 9-12, 13-20, more */
 static int sStPingMin = -1, sStPingMax, sStPingSum, sStPingN;
 static unsigned sStApart, sStCompared;
@@ -712,13 +716,103 @@ static int fprint_differs(const uint8_t *pkt, int n) {
     return 1;
 }
 
+/* ---- When a packet came ----
+   The game looks at the socket once a blank, and not at all while it runs blanks again: what a packet waited there was
+   taken for the line's time. Up to a blank on either side on a good machine, far more on one that is behind (a line of
+   50 ms read 120): the ping on the screen went up with the machine's work, and with it what is decided from it. In a
+   ranked match a thread takes the packets in as they come and notes when; the game finds them, in their order, when it
+   looks. (Ranked: its socket is nobody else's. A lobby's is also net_match.c's and the relay's.) */
+enum { RX_SLOTS = 256, RX_BYTES = 2048 };
+typedef struct { uint64_t ns; uint32_t ms; int n; struct sockaddr_in from; uint8_t data[RX_BYTES]; } RxPkt;
+static RxPkt *sRx;
+static SDL_AtomicInt sRxHead, sRxTail, sRxStop; /* (head: the game's; tail: the thread's) */
+static SDL_Thread *sRxThread;
+static uint32_t sRecvMs; /* when the packet net_recv gave last had come (now_ms's clock), */
+static uint64_t sRecvNs; /* and in SDL's */
+static uint32_t now_ms(void);
+static void line_flush(void);
+
+static int rx_main(void *arg) {
+    int s = (int)(intptr_t)arg;
+    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_HIGH);
+    while (!SDL_GetAtomicInt(&sRxStop)) {
+        int tail = SDL_GetAtomicInt(&sRxTail);
+        RxPkt *p = &sRx[(unsigned)tail % RX_SLOTS];
+        socklen_t fromLen = sizeof(p->from);
+        PollFd fd;
+        if (tail - SDL_GetAtomicInt(&sRxHead) >= RX_SLOTS) { /* (the game has not looked for seconds: the rest waits in the socket) */
+            SDL_Delay(2);
+            continue;
+        }
+        line_flush();
+        memset(&fd, 0, sizeof(fd));
+        fd.fd = s;
+        fd.events = POLLIN;
+        if (poll(&fd, 1, sLatencyMs > 0 || sJitterMs > 0 ? 1 : 20) <= 0) {
+            continue;
+        }
+        p->n = (int)recvfrom(s, (char *)p->data, RX_BYTES, 0, (struct sockaddr *)&p->from, &fromLen);
+        if (p->n <= 0) {
+            SDL_DelayNS(200000);
+            continue;
+        }
+        p->ns = SDL_GetTicksNS();
+        p->ms = now_ms();
+        SDL_SetAtomicInt(&sRxTail, tail + 1);
+    }
+    return 0;
+}
+
+static void rx_start(void) {
+    if (sRxThread != NULL || sSock < 0) {
+        return;
+    }
+    if (sRx == NULL && (sRx = calloc(RX_SLOTS, sizeof(*sRx))) == NULL) {
+        return;
+    }
+    SDL_SetAtomicInt(&sRxHead, 0);
+    SDL_SetAtomicInt(&sRxTail, 0);
+    SDL_SetAtomicInt(&sRxStop, 0);
+    sRxThread = SDL_CreateThread(rx_main, "bt3-net", (void *)(intptr_t)sSock);
+}
+
+/* Before the socket is closed or anybody else's. */
+static void rx_stop(void) {
+    if (sRxThread != NULL) {
+        SDL_SetAtomicInt(&sRxStop, 1);
+        SDL_WaitThread(sRxThread, NULL);
+        sRxThread = NULL;
+    }
+    SDL_SetAtomicInt(&sRxHead, SDL_GetAtomicInt(&sRxTail)); /* (what is left was the match's) */
+}
+
+static int rx_take(uint8_t *pkt, int size, struct sockaddr_in *from) {
+    socklen_t fromLen = sizeof(*from);
+    if (sRxThread != NULL) {
+        int head = SDL_GetAtomicInt(&sRxHead), n;
+        const RxPkt *p = &sRx[(unsigned)head % RX_SLOTS];
+        if (head == SDL_GetAtomicInt(&sRxTail)) {
+            return -1;
+        }
+        n = p->n < size ? p->n : size;
+        memcpy(pkt, p->data, (size_t)n);
+        *from = p->from;
+        sRecvNs = p->ns;
+        sRecvMs = p->ms;
+        SDL_SetAtomicInt(&sRxHead, head + 1);
+        return n;
+    }
+    sRecvNs = SDL_GetTicksNS();
+    sRecvMs = now_ms();
+    return (int)recvfrom(sSock, (char *)pkt, size, 0, (struct sockaddr *)from, &fromLen);
+}
+
 static int net_recv(uint8_t *pkt, int size, struct sockaddr_in *from) {
     Relay_Tick(sSock);
     net_stat();
     for (;;) {
-        socklen_t fromLen = sizeof(*from);
         uint8_t *data = NULL;
-        int len = 0, n = (int)recvfrom(sSock, (char *)pkt, size, 0, (struct sockaddr *)from, &fromLen), kind;
+        int len = 0, n = rx_take(pkt, size, from), kind;
         if (n <= 0) {
             return n;
         }
@@ -745,7 +839,7 @@ static int net_recv(uint8_t *pkt, int size, struct sockaddr_in *from) {
 
 static void stats_reset(void) {
     sStLiveBlanks = sStRoll = sStRollTicks = sStStalls = sStStallNs = sStStallMaxNs = sStSlow = sStGapMaxNs = 0;
-    sStLastLiveNs = sStResimNs = sStResimMaxNs = sStT0 = 0;
+    sStLastLiveNs = sStResimNs = sStResimMaxNs = sStResimSumNs = sStT0 = 0;
     sStRollMax = 0;
     memset(sStDepth, 0, sizeof(sStDepth));
     sStPingMin = -1;
@@ -820,18 +914,32 @@ static void stats_print(const char *why) {
     secs = (double)(sStLastLiveNs - sStT0) / 1e9;
     fprintf(stderr, "bt3: net: stats (%s): role %s blanks %llu secs %.1f delay %d (base %d, raised %u, lowered %u, adaptive %d) rollmax %d | rollbacks %llu (%.2f/s) resim %llu blanks (%.2f/s) "
                     "mean %.2f max %u depth[1,2,3,4,5-6,7-8,9-12,13-20,21+] %u %u %u %u %u %u %u %u %u | stalls %llu total %llu ms max %llu ms | "
-                    "late blanks %llu (%.2f%%) longest %.1f ms | ping min %d avg %d max %d | resim time max %.1f ms | checks %u differ %u | slowed %u ms\n",
+                    "late blanks %llu (%.2f%%) longest %.1f ms | ping min %d avg %d max %d | resim time max %.1f ms | checks %u differ %u | slowed %u ms, made up %u ms | resim %.1f%% of the time\n",
             why, sMe == 0 ? "host" : "join", (unsigned long long)sStLiveBlanks, secs, sDelay, sDelayBase, sAdRaises, sAdLowers, adapt_here(), sRollMax, (unsigned long long)sStRoll,
             secs > 0 ? (double)sStRoll / secs : 0.0, (unsigned long long)sStRollTicks, secs > 0 ? (double)sStRollTicks / secs : 0.0,
             sStRoll != 0 ? (double)sStRollTicks / (double)sStRoll : 0.0, sStRollMax, sStDepth[0], sStDepth[1], sStDepth[2], sStDepth[3], sStDepth[4],
             sStDepth[5], sStDepth[6], sStDepth[7], sStDepth[8], (unsigned long long)sStStalls, (unsigned long long)(sStStallNs / 1000000ull),
             (unsigned long long)(sStStallMaxNs / 1000000ull), (unsigned long long)sStSlow,
             sStLiveBlanks != 0 ? 100.0 * (double)sStSlow / (double)sStLiveBlanks : 0.0, (double)sStGapMaxNs / 1e6, sStPingMin,
-            sStPingN != 0 ? sStPingSum / sStPingN : -1, sStPingMax, (double)sStResimMaxNs / 1e6, sStCompared, sStApart, sSlowed);
+            sStPingN != 0 ? sStPingSum / sStPingN : -1, sStPingMax, (double)sStResimMaxNs / 1e6, sStCompared, sStApart, sSlowed, sPulled, secs > 0 ? (double)sStResimSumNs / 1e7 / secs : 0.0);
     sStatsOn = 0; /* (once) */
 }
 
+/* (the test line's packets leave when they are due, not when the game looks next: the thread above sends them too) */
+static SDL_Mutex *sLineLock;
+static void queue_flush(void);
+static void line_flush(void) {
+    if ((sLatencyMs > 0 || sJitterMs > 0) && sLineLock != NULL) {
+        queue_flush();
+    }
+}
+static void queue_flush_all(void);
 static void queue_flush(void) {
+    SDL_LockMutex(sLineLock);
+    queue_flush_all();
+    SDL_UnlockMutex(sLineLock);
+}
+static void queue_flush_all(void) {
     uint64_t now = SDL_GetTicksNS();
     if (sJitterMs > 0) { /* (out of order: every slot whose time has come, the earliest first) */
         for (;;) {
@@ -908,6 +1016,7 @@ unmuted:
             next++;
         }
     }
+    SDL_LockMutex(sLineLock);
     if (sJitterMs > 0 && n <= (int)sizeof(sQueue[0].data)) {
         int k;
         for (k = 0; k < 256 && sQueueUsed[k]; k++) {
@@ -917,6 +1026,7 @@ unmuted:
             sJQueue[k].n = n;
             memcpy(sJQueue[k].data, buf, (size_t)n);
             sQueueUsed[k] = 1;
+            SDL_UnlockMutex(sLineLock);
             return;
         }
     }
@@ -925,8 +1035,10 @@ unmuted:
         sQueue[sQueueTail % 256].n = n;
         memcpy(sQueue[sQueueTail % 256].data, buf, (size_t)n);
         sQueueTail++;
+        SDL_UnlockMutex(sLineLock);
         return;
     }
+    SDL_UnlockMutex(sLineLock);
     net_send(buf, n, &sPeer);
 }
 
@@ -1985,7 +2097,7 @@ static int receive(void) {
             uint32_t ts;
             int rtt;
             memcpy(&ts, pkt + 8, 4);
-            rtt = (int)(now_ms() - ts);
+            rtt = (int)(sRecvMs - ts);
             sPongs++;
             if (rtt >= 0 && rtt < 5000 && (sSetupRtt < 0 || rtt < sSetupRtt)) {
                 sSetupRtt = rtt;
@@ -2117,8 +2229,8 @@ static int receive(void) {
         } else if (type == T_INPUT && n >= IN_HEAD && (sConnected || sMode == 1)) { /* (the joining side: not before the host's answer) */
             uint32_t base, count, i, other = (uint32_t)!sMe;
             {
-                uint64_t at = SDL_GetTicksNS();
-                if (sInLastNs != 0 && at - sInLastNs > sInGapNs) {
+                uint64_t at = sRecvNs;
+                if (sInLastNs != 0 && at > sInLastNs && at - sInLastNs > sInGapNs) {
                     sInGapNs = at - sInLastNs;
                 }
                 sInLastNs = at;
@@ -2146,15 +2258,15 @@ static int receive(void) {
             }
             sConnected = 1; /* (an input packet says the greeting got through) */
             {
-                uint32_t ts, echo, hold, now = now_ms();
+                uint32_t ts, echo, hold, now = sRecvMs; /* (when it came, not when the game looked) */
                 memcpy(&ts, pkt + 20, 4);
                 memcpy(&echo, pkt + 24, 4);
                 memcpy(&hold, pkt + 28, 4);
                 sEchoTs = ts;
                 sEchoAtMs = now;
                 if (echo != 0 && now - echo - hold < 5000u) { /* the round trip: there and back, less their holding time */
-                    /* The smallest of the last 64: a packet waits in the socket until the next blank looks, on both
-                       sides, which adds up to two blanks to a single measurement and nothing to the best one. */
+                    /* The smallest of the last 64: where no thread takes the packets in (rx_main) one waits in the socket
+                       until the next blank looks, on both sides, which adds up to two blanks to a single measurement. */
                     static int ring[64], at, filled;
                     int rtt = (int)(now - echo - hold), k, best;
                     ring[at++ & 63] = rtt;
@@ -2508,6 +2620,9 @@ static void net_start(int role, const char *host, const char *join) {
     if (getenv("BT3_NET_SIMSEED") != NULL) {
         sSimRand = (uint32_t)strtoul(getenv("BT3_NET_SIMSEED"), NULL, 0) | 1u;
     }
+    if (sLineLock == NULL && (sLatencyMs > 0 || sJitterMs > 0)) {
+        sLineLock = SDL_CreateMutex(); /* (only the test line needs it: a lock of nothing is no lock) */
+    }
     memset(sQueueUsed, 0, sizeof(sQueueUsed));
     sStatsOn = getenv("BT3_NET_STATS") != NULL && atoi(getenv("BT3_NET_STATS")) != 0;
     stats_reset();
@@ -2845,6 +2960,9 @@ static void net_start(int role, const char *host, const char *join) {
         fprintf(stderr, "bt3: net: rollback of up to %d blanks\n", sRollMax);
     }
     sStartedMs = now_ms();
+    if ((sRules & RULE_RANKED) != 0 && getenv("BT3_NET_NORX") == NULL) {
+        rx_start();
+    }
     Port_TestSlow(1, 0);
 }
 
@@ -3083,6 +3201,18 @@ static void sample_local(unsigned tick) {
     sHave[sMe] = at + 1;
 }
 
+/* The most the delay may be raised to. In a ranked match one more than the line asks for by its ping: a machine that
+   fell behind for a moment, on either side, also left the other copy guessing, and each time cost both a blank of delay,
+   up to 6, on a line with nothing wrong with it. */
+static int adapt_most(void) {
+    int most = 6;
+    if ((sRules & RULE_RANKED) != 0 && sPingMs >= 0) {
+        most = auto_delay(sPingMs) + 1;
+        most = most < sDelayBase ? sDelayBase : most > 6 ? 6 : most;
+    }
+    return most;
+}
+
 /* The adaptive delay's look at the other copy's guessing (each live blank of a rollback match, see sAdaptOn). */
 static void adapt_tick(unsigned tick) {
     int32_t their = sTheirAhead;
@@ -3093,7 +3223,7 @@ static void adapt_tick(unsigned tick) {
     sAdWinMax = their > sAdWinMax ? their : sAdWinMax;
     sAdLongMax = their > sAdLongMax ? their : sAdLongMax;
     if (++sAdWinTicks >= 30) { /* half a second: raise? */
-        if (sAdWinMax >= sRollMax - 1 && sDelay < 6 && tick - sAdLastChange >= 60 && !sAdaptDown && !zero_kept()) {
+        if (sAdWinMax >= sRollMax - 1 && sDelay < adapt_most() && tick - sAdLastChange >= 60 && !sAdaptDown && !zero_kept()) {
             sDelay++;
             sAdRaises++;
             sAdLastChange = tick;
@@ -3226,6 +3356,21 @@ static void bye_at_exit(void) {
  * that blank's save and runs up to the present again, without picture or sound (gPortResim), now with the right
  * input. It never runs more than sRollMax blanks ahead of the other player's last known input: there it waits.
  */
+extern uint64_t gGsRerunAll, gGsRerunAt; /* gs_core.c: the time that goes there (gs_draw.c does not take it for a slow machine) */
+static void rerun_begins(void) {
+    sStResimNs = SDL_GetTicksNS();
+}
+static void rerun_ends(void) {
+    uint64_t now = SDL_GetTicksNS(), took = sStResimNs != 0 ? now - sStResimNs : 0;
+    if (sStatsOn) { /* (how long the re-run took, for the stats) */
+        sStResimMaxNs = took > sStResimMaxNs ? took : sStResimMaxNs;
+        sStResimSumNs += took;
+    }
+    sStResimNs = 0;
+    gGsRerunAll += took;
+    gGsRerunAt = now;
+}
+
 static void roll_tick(unsigned tick) {
     uint32_t other = (uint32_t)!sMe, t, limit;
     uint64_t t0, last;
@@ -3237,11 +3382,7 @@ static void roll_tick(unsigned tick) {
     sync_note(tick); /* (the game as this blank finds it, whether the blank is new or run again) */
     if (sResim && tick >= sLive) {
         extern void PortSe_RunAgainEnds(unsigned first, unsigned live); /* snd_se.c */
-        if (sStatsOn && sStResimNs != 0) { /* (how long the re-run took, for the stats) */
-            uint64_t took = SDL_GetTicksNS() - sStResimNs;
-            sStResimMaxNs = took > sStResimMaxNs ? took : sStResimMaxNs;
-            sStResimNs = 0;
-        }
+        rerun_ends();
         sResim = 0; /* caught up: this blank is the present again */
         PortSe_RunAgainEnds(sResimFrom, sLive);
     }
@@ -3292,10 +3433,27 @@ static void roll_tick(unsigned tick) {
             if (getenv("BT3_NET_SKEW") != NULL && tick == 1500) { /* testing: this copy falls behind by that many ms, once */
                 gPortPaceShiftNs = (unsigned)atoi(getenv("BT3_NET_SKEW")) * 1000000u;
             }
+#ifdef BT3_TESTING
+            if (getenv("BT3_TEST_STOP") != NULL && tick >= 1200 && tick % 600 == 0) { /* this copy stands still for that many ms, every ten seconds */
+                static unsigned stood; /* (a blank that is gone back from comes here twice) */
+                if (stood != tick) {
+                    stood = tick;
+                    SDL_Delay((Uint32)atoi(getenv("BT3_TEST_STOP")));
+                }
+            }
+#endif
             sBalance += (diff * 16 - sBalance) / 16;
             if (sBalance >= sBalanceAt && getenv("BT3_NET_NOBALANCE") == NULL) { /* a blank and a half apart or more: a millisecond later */
                 gPortPaceShiftNs += 1000000;
                 sSlowed++;
+            } else if (sBalance <= -sBalanceAt && getenv("BT3_NET_NOBALANCE") == NULL && getenv("BT3_NET_NOPULL") == NULL) {
+                /* (v57.4) This copy is the one behind (its machine stood still for a moment, a load): it makes up for it, up to
+                   4 ms a blank while it is far behind, less as it comes closer. Only the one ahead gave way before, by a
+                   millisecond a blank: after the other machine's stop of a quarter of a second a fluid game ran two seconds at
+                   the rollback's limit, waiting a little at every blank. A machine with no time left does nothing here. */
+                int behind = -sBalance / 32; /* (the difference counts the distance twice: blanks) */
+                gPortPacePullNs = (unsigned)(behind < 1 ? 1 : behind > 4 ? 4 : behind) * 1000000u;
+                sPulled += gPortPacePullNs / 1000000u;
             }
         }
         sSecWaitMs += (unsigned)((SDL_GetTicksNS() - t0) / 1000000ull);
@@ -3321,9 +3479,7 @@ static void roll_tick(unsigned tick) {
             sSecRoll++;
             sSecRollTicks += tick - t;
             stats_roll(tick - t);
-            if (sStatsOn) {
-                sStResimNs = SDL_GetTicksNS();
-            }
+            rerun_begins();
             gPortResim = 1;
             Port_RollBack((int)(tick - t)); /* does not return: goes on after blank t's Port_RollSave below */
         }
@@ -4352,6 +4508,7 @@ void Port_NetSessionBegin(int role, const char *address, int port) {
     put_env("BT3_SAVES", session_saves());
     snprintf(host, sizeof(host), "%d", port);
     snprintf(join, sizeof(join), "%s:%d", address, port);
+    rx_stop();
     if (sSock >= 0) {
         closesocket(sSock);
         sSock = -1;
@@ -4376,6 +4533,7 @@ int Port_NetSessionsEnded(void) {
 
 void Port_NetSessionEnd(void) {
     wait_unhold(); /* (v35.2: no waiting line left behind) */
+    rx_stop();
     sTeam = 0;
     sSessionsEnded++;
     sRivalRegion[0] = '\0';
@@ -5273,6 +5431,8 @@ void Port_LobbyLaunch(void) {
     if (sCodeMode) {
         if (!(sLobbyRole == 1 && Port_SessionCan() && spec_allowed())) {
             Match_Cancel(); /* (a host that lets spectators in keeps its room while the match is on: Port_NetSessionEnd) */
+        } else {
+            Match_Met();
         }
         sCodeMode = 0;
         if (sLobbyRole == 1) {

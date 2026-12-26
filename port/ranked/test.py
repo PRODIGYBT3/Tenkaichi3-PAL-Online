@@ -1,6 +1,7 @@
 """python port/ranked/test.py   (the rules, with a made-up clock; then the real server on 127.0.0.1)"""
 import base64
 import http.client
+import http.server
 import itertools
 import json
 import os
@@ -1115,6 +1116,149 @@ class Bots(unittest.TestCase):
         self.assertLess(abs(sum(ends) / 40 - 1000), 40)
 
 
+class Cloud:
+    """A stand-in for Cloudflare: the logins of its TURN service and its analytics (never the real ones)."""
+    ACCOUNT, TOKEN, METER = "0123456789abcdef" * 2, "k1" + "t" * 40, "cfut_" + "m" * 40
+
+    def __init__(self):
+        me = self
+        self.used, self.logins, self.ended, self.asked, self.given = 0, [], [], [], 0
+        self.fail, self.wrong, self.answer = 0, None, None  # (an HTTP code; the analytics' own word of what is wrong; another answer for a login)
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                who = self.headers.get("Authorization")
+                me.asked.append(self.path)
+                if me.fail:
+                    return self.out(me.fail, b"no")
+                if self.path == "/graphql":
+                    if who != "Bearer " + me.METER:
+                        return self.out(403, b"{}")
+                    q = json.loads(body)["query"]
+                    assert me.ACCOUNT in q and "callsTurnUsageAdaptiveGroups" in q
+                    if me.wrong:
+                        return self.out(200, json.dumps({"data": None, "errors": [{"message": me.wrong}]}).encode())
+                    rows = {"month": [{"sum": {"egressBytes": me.used // 2, "ingressBytes": me.used - me.used // 2}, "dimensions": {"keyId": "x"}}] if me.used else [],
+                            "logins": [{"sum": {"egressBytes": n, "ingressBytes": 0}, "dimensions": {"username": u}} for u, n in me.logins]}
+                    return self.out(200, json.dumps({"data": {"viewer": {"accounts": [rows]}}, "errors": None}).encode())
+                if who != "Bearer " + me.TOKEN:
+                    return self.out(401, b"")
+                if self.path == "/keys/key12345678/credentials/generate-ice-servers":
+                    assert json.loads(body) == {"ttl": 10800}
+                    me.given += 1
+                    a = me.answer if me.answer is not None else {"iceServers": [{"urls": ["stun:stun.example:3478"]}, {
+                        "urls": ["turn:turn.example:3478?transport=tcp", "turns:turn.example:5349?transport=tcp", "turn:turn.example:3478?transport=udp", "turn:turn.example:53?transport=udp"],
+                        "username": "g0" + "u" * 60 + str(me.given), "credential": "c" * 64}]}
+                    return self.out(201, json.dumps(a).encode())
+                if self.path.startswith("/keys/key12345678/credentials/") and self.path.endswith("/revoke"):
+                    me.ended.append(self.path.split("/")[-2])
+                    return self.out(204, b"")
+                self.out(404, b"")
+
+            def out(self, code, data):
+                self.send_response(code)
+                if code in (301, 302):
+                    self.send_header("Location", "/elsewhere")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.srv.daemon_threads = True
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def env(self, **other):
+        return {"TURN_KEY_ID": "key12345678", "TURN_KEY_TOKEN": self.TOKEN, "CF_ACCOUNT_ID": self.ACCOUNT, "CF_ANALYTICS_TOKEN": self.METER,
+                "TURN_API": self.url + "/keys/", "METER_API": self.url + "/graphql", **other}
+
+
+class RelayLogins(unittest.TestCase):
+    """The relay of those who cannot reach each other (server.Relay)."""
+    def setUp(self):
+        import server
+        self.cloud, self.said, self.server, self.old = Cloud(), [], server, (server.ENV, server.say)
+        server.say = self.said.append
+
+    def tearDown(self):
+        self.server.ENV, self.server.say = self.old
+        self.cloud.srv.shutdown()
+        self.cloud.srv.server_close()
+        text = " ".join(map(str, self.said))
+        for secret in (Cloud.ACCOUNT, Cloud.TOKEN, Cloud.METER, "key12345678", "c" * 64, "g0" + "u" * 60):
+            self.assertNotIn(secret, text)  # (nothing of it in the log, whatever went wrong)
+
+    def relay(self, **env):
+        self.server.ENV = self.cloud.env(**env)
+        return self.server.Relay()
+
+    def test_login(self):
+        r = self.relay()
+        self.assertTrue(r.ready)
+        self.assertTrue(r.measure())
+        self.assertEqual(self.said, ["relay: on, 0 of 500 GB used this month"])
+        a = r.login()
+        self.assertEqual((a["turn"], a["server"], a["username"], a["credential"]), (True, "turn.example:3478", "g0" + "u" * 60 + "1", "c" * 64))
+        self.cloud.answer = {"iceServers": {"urls": ["turn:one.example:3478?transport=udp"], "username": "u", "credential": "p"}}  # (the older shape)
+        self.assertEqual(r.login()["server"], "one.example:3478")
+        r.measure()
+        self.assertEqual(len(self.said), 3)  # (the same thing is not said again)
+
+    def test_keys(self):
+        for k, v in (("TURN_KEY_ID", ""), ("TURN_KEY_ID", "a b"), ("TURN_KEY_ID", "../x/../yyyy"), ("TURN_KEY_TOKEN", "short"), ("CF_ACCOUNT_ID", "x" * 32), ("CF_ACCOUNT_ID", '0" }) {'), ("CF_ANALYTICS_TOKEN", "a\nb" * 9)):
+            r = self.relay(**{k: v})
+            self.assertEqual((r.ready, r.some), (False, True), (k, v))
+        self.assertTrue(self.relay(TURN_KEY_TOKEN=f"  {Cloud.TOKEN}\n").ready)  # (pasted with what surrounds it)
+        self.server.ENV = {}
+        r = self.server.Relay()
+        self.assertEqual((r.ready, r.some), (False, False))
+        for v, n in (("20", 20), ("x", 500), ("-1", 500), ("0", 500), ("nan", 500), ("inf", 500), ("1e9", 500), ("", 500)):
+            self.assertEqual(self.relay(TURN_MONTHLY_GB=v).month_gb, n, v)
+
+    def test_wrong_login(self):
+        for env, fail, answer in (({"TURN_KEY_TOKEN": "w" * 40}, 0, None), ({"TURN_KEY_ID": "other12345"}, 0, None), ({}, 500, None), ({}, 302, None), ({}, 0, {}), ({}, 0, []), ({}, 0, {"iceServers": 5}), ({}, 0, {"iceServers": [5]}),
+                                  ({}, 0, {"iceServers": [{"urls": [7], "username": "u", "credential": "p"}]}), ({}, 0, {"iceServers": [{"urls": "turn:x:1?transport=udp", "username": "u" * 200, "credential": "p"}]}),
+                                  ({}, 0, {"iceServers": [{"urls": "turn:x:1?transport=udp", "username": 5, "credential": "p"}]}), ({}, 0, {"iceServers": [{"urls": "turn:x:1?transport=tcp", "username": "u", "credential": "p"}]})):
+            self.cloud.fail, self.cloud.answer = fail, answer
+            self.assertEqual(self.relay(**env).login(), {"noRelay": "no answer"}, (env, fail, answer))
+        self.assertNotIn("/elsewhere", self.cloud.asked)
+        self.cloud.srv.shutdown()
+        self.cloud.srv.server_close()
+        self.assertEqual(self.relay(TURN_API="http://127.0.0.1:9/").login(), {"noRelay": "no answer"})
+
+    def test_not_measured(self):
+        r = self.relay(CF_ANALYTICS_TOKEN="w" * 40)
+        self.assertFalse(r.measure())
+        self.assertEqual(r.checked, 0)
+        r = self.relay()
+        self.cloud.wrong = f"account {Cloud.ACCOUNT} at 203.0.113.77 with {Cloud.METER} is not authorized\n"
+        self.assertFalse(r.measure())
+        self.assertIn("is not authorized", self.said[-1])
+        self.assertNotIn("203.0.113.77", self.said[-1])
+        for f in (500, 302):
+            self.cloud.fail = f
+            self.assertFalse(r.measure())
+        self.assertEqual(r.checked, 0)
+        self.cloud.fail, self.cloud.wrong = 0, None
+        self.assertTrue(r.measure())
+
+    def test_ceiling(self):
+        r = self.relay(TURN_MONTHLY_GB="20")
+        self.cloud.used, self.cloud.logins = 19_999_999_999, [("g0/a+b", 900_000_000), ("g0big", 1_000_000_000), ("", 9_000_000_000)]
+        self.assertTrue(r.measure())
+        self.assertEqual((r.over, self.cloud.ended), (False, ["g0big"]))  # (one login alone passed what no match does)
+        self.cloud.used += 1
+        self.assertTrue(r.measure())
+        self.assertEqual((r.over, self.cloud.ended), (True, ["g0big", "g0%2Fa%2Bb"]))  # (each once)
+        self.assertIn("ALERT: off until next month, 20 GB used", self.said[-1])
+        self.cloud.used, self.cloud.logins = 0, []  # (another month)
+        self.assertTrue(r.measure())
+        self.assertFalse(r.over)
+
+
 KEY = "test-" + "k" * 30
 
 
@@ -1212,6 +1356,63 @@ class Served(unittest.TestCase):
         self.assertEqual(self.post("/v1/lobby", **dict(me, locked=True))[0], 400)
         self.assertEqual(self.post("/v1/lobby", who="k" * 16, close=True)[0], 200)
         self.assertEqual(self.post("/v1/lobbies", v=21, data="a" * 16)[1], {"rows": [], "total": 0})
+
+    def looking(self, h, j):
+        """The host asks for the relay while the one who joined still asks for addresses."""
+        t = threading.Timer(0.4, lambda: self.post("/v1/poll", key=j["key"], code=j["code"]))
+        t.start()
+        out = self.post("/v1/relay", key=h["key"], code=h["code"])[1]
+        t.join()
+        return out
+
+    def test_relay(self):
+        """The whole way to a login: only once the two have found each other, never past the month's ceiling, so many a room."""
+        cloud = Cloud()
+        try:
+            self.stop()
+            cloud.wrong = "not yet"
+            self.start(**cloud.env())
+            a, b = self.account("Goku"), self.account("Vegeta")
+            self.match(a, b)
+            sa, sb = self.post("wait", token=a)[1], self.post("wait", token=b)[1]
+            h = self.post("/v1/quick", ticket=sa["ticket"], addrs=["127.0.0.1:7001"], v=1, name="x")[1]
+            self.assertEqual(self.post("/v1/relay", key=h["key"], code=h["code"])[1], {"noRelay": "nobody has joined"})
+            j = self.post("/v1/quick", ticket=sb["ticket"], addrs=["127.0.0.1:7002"], v=1, name="x")[1]
+            self.assertEqual(self.post("/v1/relay", key=h["key"], code=h["code"])[1], {"noRelay": "not measured"})
+            self.assertEqual(cloud.given, 0)
+            self.stop()  # (what is measured is asked for as soon as it starts)
+            cloud.wrong = None
+            self.start(**cloud.env())
+            for _ in range(50):
+                if "/graphql" in cloud.asked[-1:]:
+                    break
+                time.sleep(0.1)
+            time.sleep(0.3)
+            a, b = self.account("Trunks"), self.account("Krilin")
+            self.match(a, b)
+            sa, sb = self.post("wait", token=a)[1], self.post("wait", token=b)[1]
+            h = self.post("/v1/quick", ticket=sa["ticket"], addrs=["127.0.0.1:7001"], v=1, name="x")[1]
+            j = self.post("/v1/quick", ticket=sb["ticket"], addrs=["127.0.0.1:7002"], v=1, name="x")[1]
+            self.assertEqual(self.post("/v1/relay", key=h["key"], code=h["code"])[1], {"noRelay": "they have met"})  # (the other one no longer asks)
+            self.assertEqual(self.post("/v1/relay", key=j["key"], code=j["code"])[1], {"noRelay": "only the host's"})
+            self.assertEqual(cloud.given, 0)
+            out = [self.looking(h, j) for _ in range(4)]
+            self.assertEqual([o.get("turn", o.get("noRelay")) for o in out], [True, True, True, "too many"])
+            self.assertEqual(self.post("/v1/relay", key="0" * 32, code=h["code"])[0], 404)
+            self.post("/v1/addrs", key=h["key"], code=h["code"], addrs=["127.0.0.1:7001", "relay=9.9.9.9:3478"])
+            self.assertIn("relay=9.9.9.9:3478", self.post("/v1/poll", key=j["key"], code=j["code"])[1]["peer"]["addrs"])
+            q = dict(v=21, data="a" * 16, name="Goku", queue="S", addrs=["127.0.0.1:7003"])  # (a quick match without points)
+            h = self.post("/v1/quick", **dict(q, who="k" * 16))[1]
+            self.assertEqual(self.post("/v1/relay", key=h["key"], code=h["code"])[1], {"noRelay": "nobody has joined"})
+            j = self.post("/v1/quick", **dict(q, who="j" * 16, addrs=["127.0.0.1:7004"]))[1]
+            self.assertEqual(j["role"], "join")
+            self.assertEqual(self.post("/v1/relay", key=h["key"], code=h["code"])[1], {"noRelay": "they have met"})
+            self.assertEqual(self.post("/v1/relay", key=j["key"], code=j["code"])[1], {"noRelay": "only the host's"})
+            self.assertTrue(self.looking(h, j)["turn"])
+            self.assertEqual(self.get("/health")[0], 200)
+        finally:
+            cloud.srv.shutdown()
+            cloud.srv.server_close()
 
     def test_no_session(self):
         for what in ("me", "profile", "top", "queue", "cancel", "wait", "accept", "failed", "connected", "report", "result", "delete", "passwd", "logout"):
